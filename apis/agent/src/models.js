@@ -7,7 +7,11 @@ export function createModel(provider) {
     return new Model({
         model: provider.model,
         apiKey: provider.apiKey,
-        baseURL: provider.baseURL
+        baseURL: provider.baseURL,
+        temperature: provider.temperature,
+        topP: provider.topP,
+        maxTokens: provider.maxTokens,
+        timeout: provider.timeout
     });
 }
 

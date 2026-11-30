@@ -53,6 +53,20 @@ export default function completions(params, logback, thinkback) {
         // #end
 
         // #doc:body
+        const body = {
+            model: this.model,
+            messages: params.messages,
+            tools: params.tools ? params.tools.map(tool => tool.description) : [],
+            stream: params.stream,
+        };
+        const temperature = params.temperature != null ? params.temperature : this.temperature;
+        const topP = params.topP != null ? params.topP : this.topP;
+        const maxTokens = params.maxTokens != null ? params.maxTokens : this.maxTokens;
+        if (temperature != null) body.temperature = temperature;
+        if (topP != null) body.top_p = topP;
+        if (maxTokens != null) body.max_tokens = maxTokens;
+        // #end
+
         fetch({
             url: `${this.baseURL.replace(/\/+$/, "")}/chat/completions`,
             method: "POST",
@@ -60,13 +74,8 @@ export default function completions(params, logback, thinkback) {
                 "Authorization": `Bearer ${this.apiKey}`,
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify({
-                model: this.model,
-                messages: params.messages,
-                tools: params.tools ? params.tools.map(tool => tool.description) : [],
-                stream: params.stream,
-            }),
-            timeout: params.timeout,
+            body: JSON.stringify(body),
+            timeout: params.timeout != null ? params.timeout : this.timeout,
             signal: params.signal
         // #end
         }).then(res => {

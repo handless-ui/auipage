@@ -7,7 +7,7 @@
 <title>源码解读 · model：请求拼装与流式解析</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="Model 三个字段、settled 幂等、流式与非流式共用的 handleChoices、parseString 的输入契约、tool_calls 双路归并与 think 标签的软切分。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=5de7457a">
+<link rel="stylesheet" href="../assets/css/docs.css?v=0332e256">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -76,7 +76,13 @@
   <div class="code"><div class="code-head"><span class="file">packages/model/src/index.js</span><span class="ln">:4</span><button data-copy="">复制</button></div><div class="code-body"><pre>function Model(fields) {
     this.model = fields.model;
     this.apiKey = fields.apiKey;
-    this.baseURL = fields.baseURL;</pre></div></div>
+    this.baseURL = fields.baseURL;
+
+    // 可选请求参数：显式传入才写进请求体，保持旧行为不变
+    this.temperature = fields.temperature;
+    this.topP = fields.topP;
+    this.maxTokens = fields.maxTokens;
+    this.timeout = fields.timeout;</pre></div></div>
   <p>不校验是刻意的：<code>model</code> 名字可以是任何服务商的任何模型，<code>baseURL</code> 可以是自建网关、代理、本地 <code>ollama</code>，
   校验只会把本来能用的组合挡在外面。<b>配置错误会在第一次请求时以 HTTP 错误的形式暴露</b>，界面上还看得见，比构造期抛错更实用。</p>
   <p>只有一处“规整”发生在请求时，而不是构造时：<code>this.baseURL.replace(/\/+$/, "")</code>。
@@ -135,21 +141,18 @@ const fail = value =&gt; finish(reject, toError(value, "模型请求失败"));</
 <section class="block" id="s-04">
   <div class="block-head"><span class="idx">04</span><h2>请求体：工具传的是 description，不是 execute</h2></div>
   <div class="prose">
-  <div class="code"><div class="code-head"><span class="file">packages/model/src/completions.js</span><span class="ln">:56</span><button data-copy="">复制</button></div><div class="code-body"><pre>fetch({
-    url: `${this.baseURL.replace(/\/+$/, "")}/chat/completions`,
-    method: "POST",
-    headers: {
-        "Authorization": `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-        model: this.model,
-        messages: params.messages,
-        tools: params.tools ? params.tools.map(tool =&gt; tool.description) : [],
-        stream: params.stream,
-    }),
-    timeout: params.timeout,
-    signal: params.signal</pre></div></div>
+  <div class="code"><div class="code-head"><span class="file">packages/model/src/completions.js</span><span class="ln">:56</span><button data-copy="">复制</button></div><div class="code-body"><pre>const body = {
+    model: this.model,
+    messages: params.messages,
+    tools: params.tools ? params.tools.map(tool =&gt; tool.description) : [],
+    stream: params.stream,
+};
+const temperature = params.temperature != null ? params.temperature : this.temperature;
+const topP = params.topP != null ? params.topP : this.topP;
+const maxTokens = params.maxTokens != null ? params.maxTokens : this.maxTokens;
+if (temperature != null) body.temperature = temperature;
+if (topP != null) body.top_p = topP;
+if (maxTokens != null) body.max_tokens = maxTokens;</pre></div></div>
   <p><b><code>tools: params.tools.map(tool =&gt; tool.description)</code></b> 这一行是 model 与 agent 之间唯一的契约点。<code>CreateTool</code> 产出的对象是
   <code>{ description, execute }</code>，而 OpenAI 协议只认 <code>{ type: 'function', function: {...} }</code>。所以这里做了一次<b>降维</b>：
   只把 <code>description</code> 发出去，<code>execute</code> 留在进程内。<b>函数永远不出本地</b>，这也是这套框架敢让前端工具直接跑在页面里的原因。</p>
@@ -165,7 +168,7 @@ const fail = value =&gt; finish(reject, toError(value, "模型请求失败"));</
   <div class="block-head"><span class="idx">05</span><h2>流式和非流式，最后都进同一个 handleChoices</h2></div>
   <div class="prose">
   <p>两种模式的差别只有“什么时候解析、解析什么形状”，之后完全合流：</p>
-  <div class="code"><div class="code-head"><span class="file">packages/model/src/completions.js</span><span class="ln">:82</span><button data-copy="">复制</button></div><div class="code-body"><pre>res.on("data", chunk =&gt; {
+  <div class="code"><div class="code-head"><span class="file">packages/model/src/completions.js</span><span class="ln">:91</span><button data-copy="">复制</button></div><div class="code-body"><pre>res.on("data", chunk =&gt; {
     if (settled) return;
     if (!params.stream) {
         buffer += chunk;
@@ -343,9 +346,9 @@ if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, t
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=5de7457a"></script>
-<script src="../assets/js/docs.js?v=5de7457a"></script>
-<script src="../assets/agent/boot.js?v=5de7457a"></script>
+<script src="../assets/vendor/shader.min.js?v=0332e256"></script>
+<script src="../assets/js/docs.js?v=0332e256"></script>
+<script src="../assets/agent/boot.js?v=0332e256"></script>
 
 </body>
 </html>

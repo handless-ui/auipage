@@ -24,6 +24,8 @@ function seed() {
                 maxTokens: 2048,
                 timeout: 60000,
                 tools: true,
+                stream: true,
+                maxSteps: 3,
                 description: "本机推理，零数据外传"
             },
             {
@@ -49,6 +51,19 @@ function normalize(value) {
     if (!value.list.some((item) => item && item.id === value.activeId)) {
         value.activeId = value.list[0].id;
     }
+    // 旧配置补齐新增字段，避免 undefined 传到模型层
+    value.list = value.list.map(function (item) {
+        if (!item || item.protocol === "demo") return item;
+        return Object.assign({
+            temperature: 0.7,
+            topP: 1,
+            maxTokens: 2048,
+            timeout: 60000,
+            tools: true,
+            stream: true,
+            maxSteps: 3
+        }, item);
+    });
     value.schema = 1;
     return value;
 }
@@ -104,11 +119,13 @@ export function upsertProvider(state, input) {
         baseURL: String(input.baseURL || "").trim(),
         model: String(input.model || "").trim(),
         apiKey: String(input.apiKey || ""),
-        temperature: Number(input.temperature) || 0,
-        topP: Number(input.topP) || 1,
+        temperature: input.temperature === "" || input.temperature == null ? 0.7 : Number(input.temperature),
+        topP: input.topP === "" || input.topP == null ? 1 : Number(input.topP),
         maxTokens: Number(input.maxTokens) || 2048,
         timeout: Number(input.timeout) || 60000,
         tools: input.tools !== false,
+        stream: input.stream !== false,
+        maxSteps: Number(input.maxSteps) || 3,
         description: "浏览器直连的自定义服务"
     };
 

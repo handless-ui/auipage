@@ -23,6 +23,17 @@ function textInput(type, value, placeholder) {
     return input;
 }
 
+
+function checkInput(labelText, checked) {
+    const wrap = el("label", "agt-check");
+    const input = el("input", "");
+    input.type = "checkbox";
+    input.checked = !!checked;
+    wrap.appendChild(input);
+    wrap.appendChild(el("span", "", labelText));
+    return { wrap: wrap, input: input };
+}
+
 export function createSettings(options) {
     const state = options.state;
     const onChange = options.onChange || function () {};
@@ -85,19 +96,32 @@ export function createSettings(options) {
         const model = textInput("text", provider ? provider.model : "", "qwen3.5");
         const key = textInput("password", provider ? provider.apiKey : "", "本地服务通常留空");
         const temp = textInput("number", provider ? provider.temperature : 0.7, "0.7");
+        const topP = textInput("number", provider ? provider.topP : 1, "1");
         const maxTokens = textInput("number", provider ? provider.maxTokens : 2048, "2048");
         const timeout = textInput("number", provider ? provider.timeout : 60000, "60000");
+        const maxSteps = textInput("number", provider ? provider.maxSteps : 3, "3");
+        const stream = checkInput("流式输出", !provider || provider.stream !== false);
+        const tools = checkInput("挂载工具", !provider || provider.tools !== false);
 
         form.appendChild(field("服务名称", name));
         form.appendChild(field("接口地址 baseURL", base));
         form.appendChild(field("模型名", model));
         form.appendChild(field("API Key", key));
 
-        const row = el("div", "agt-editor-row");
+        const row = el("div", "agt-editor-row agt-params");
         row.appendChild(field("温度", temp));
+        row.appendChild(field("topP", topP));
         row.appendChild(field("maxTokens", maxTokens));
         row.appendChild(field("超时 ms", timeout));
         form.appendChild(row);
+
+        const row2 = el("div", "agt-editor-row agt-extra");
+        row2.appendChild(field("工具步数上限", maxSteps));
+        const switches = el("div", "agt-switches");
+        switches.appendChild(stream.wrap);
+        switches.appendChild(tools.wrap);
+        row2.appendChild(switches);
+        form.appendChild(row2);
         editorCard.appendChild(form);
 
         const tip = el("p", "agt-editor-tip", "协议固定为 OpenAI 兼容（POST /chat/completions）。");
@@ -135,8 +159,12 @@ export function createSettings(options) {
                 model: model.value,
                 apiKey: key.value,
                 temperature: temp.value,
+                topP: topP.value,
                 maxTokens: maxTokens.value,
-                timeout: timeout.value
+                timeout: timeout.value,
+                maxSteps: maxSteps.value,
+                stream: stream.input.checked,
+                tools: tools.input.checked
             });
             closeEditor();
             paint();
@@ -168,6 +196,13 @@ export function createSettings(options) {
         box.appendChild(el("div", "agt-card-line is-dim", provider.protocol === "demo"
             ? "演示模型 · auipage-demo"
             : "模型 " + provider.model + (provider.apiKey ? " · 已填密钥" : " · 无密钥")));
+        if (provider.protocol !== "demo") {
+            box.appendChild(el("div", "agt-card-line is-dim",
+                "温度 " + provider.temperature + " · topP " + provider.topP +
+                " · " + (provider.stream === false ? "非流式" : "流式") +
+                " · 工具" + (provider.tools === false ? "关闭" : "开启") +
+                " · 最多 " + (provider.maxSteps || 3) + " 步"));
+        }
 
         const result = el("p", "agt-card-result");
         box.appendChild(result);

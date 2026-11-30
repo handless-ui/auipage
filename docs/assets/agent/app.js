@@ -2861,6 +2861,20 @@ function completions(params, logback, thinkback) {
         // #end
 
         // #doc:body
+        const body = {
+            model: this.model,
+            messages: params.messages,
+            tools: params.tools ? params.tools.map(tool => tool.description) : [],
+            stream: params.stream,
+        };
+        const temperature = params.temperature != null ? params.temperature : this.temperature;
+        const topP = params.topP != null ? params.topP : this.topP;
+        const maxTokens = params.maxTokens != null ? params.maxTokens : this.maxTokens;
+        if (temperature != null) body.temperature = temperature;
+        if (topP != null) body.top_p = topP;
+        if (maxTokens != null) body.max_tokens = maxTokens;
+        // #end
+
         fetch$1({
             url: `${this.baseURL.replace(/\/+$/, "")}/chat/completions`,
             method: "POST",
@@ -2868,13 +2882,8 @@ function completions(params, logback, thinkback) {
                 "Authorization": `Bearer ${this.apiKey}`,
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify({
-                model: this.model,
-                messages: params.messages,
-                tools: params.tools ? params.tools.map(tool => tool.description) : [],
-                stream: params.stream,
-            }),
-            timeout: params.timeout,
+            body: JSON.stringify(body),
+            timeout: params.timeout != null ? params.timeout : this.timeout,
             signal: params.signal
         // #end
         }).then(res => {
@@ -2952,6 +2961,12 @@ function Model(fields) {
     this.model = fields.model;
     this.apiKey = fields.apiKey;
     this.baseURL = fields.baseURL;
+
+    // 可选请求参数：显式传入才写进请求体，保持旧行为不变
+    this.temperature = fields.temperature;
+    this.topP = fields.topP;
+    this.maxTokens = fields.maxTokens;
+    this.timeout = fields.timeout;
 // #end
 }
 
@@ -3336,6 +3351,8 @@ function seed() {
                 maxTokens: 2048,
                 timeout: 60000,
                 tools: true,
+                stream: true,
+                maxSteps: 3,
                 description: "本机推理，零数据外传"
             },
             {
@@ -3361,6 +3378,19 @@ function normalize(value) {
     if (!value.list.some((item) => item && item.id === value.activeId)) {
         value.activeId = value.list[0].id;
     }
+    // 旧配置补齐新增字段，避免 undefined 传到模型层
+    value.list = value.list.map(function (item) {
+        if (!item || item.protocol === "demo") return item;
+        return Object.assign({
+            temperature: 0.7,
+            topP: 1,
+            maxTokens: 2048,
+            timeout: 60000,
+            tools: true,
+            stream: true,
+            maxSteps: 3
+        }, item);
+    });
     value.schema = 1;
     return value;
 }
@@ -3416,11 +3446,13 @@ function upsertProvider(state, input) {
         baseURL: String(input.baseURL || "").trim(),
         model: String(input.model || "").trim(),
         apiKey: String(input.apiKey || ""),
-        temperature: Number(input.temperature) || 0,
-        topP: Number(input.topP) || 1,
+        temperature: input.temperature === "" || input.temperature == null ? 0.7 : Number(input.temperature),
+        topP: input.topP === "" || input.topP == null ? 1 : Number(input.topP),
         maxTokens: Number(input.maxTokens) || 2048,
         timeout: Number(input.timeout) || 60000,
         tools: input.tools !== false,
+        stream: input.stream !== false,
+        maxSteps: Number(input.maxSteps) || 3,
         description: "浏览器直连的自定义服务"
     };
 
@@ -3918,7 +3950,11 @@ function createModel(provider) {
     return new Model({
         model: provider.model,
         apiKey: provider.apiKey,
-        baseURL: provider.baseURL
+        baseURL: provider.baseURL,
+        temperature: provider.temperature,
+        topP: provider.topP,
+        maxTokens: provider.maxTokens,
+        timeout: provider.timeout
     });
 }
 
@@ -4014,6 +4050,17 @@ function textInput(type, value, placeholder) {
     return input;
 }
 
+
+function checkInput(labelText, checked) {
+    const wrap = el("label", "agt-check");
+    const input = el("input", "");
+    input.type = "checkbox";
+    input.checked = !!checked;
+    wrap.appendChild(input);
+    wrap.appendChild(el("span", "", labelText));
+    return { wrap: wrap, input: input };
+}
+
 function createSettings(options) {
     const state = options.state;
     const onChange = options.onChange || function () {};
@@ -4076,19 +4123,32 @@ function createSettings(options) {
         const model = textInput("text", provider ? provider.model : "", "qwen3.5");
         const key = textInput("password", provider ? provider.apiKey : "", "本地服务通常留空");
         const temp = textInput("number", provider ? provider.temperature : 0.7, "0.7");
+        const topP = textInput("number", provider ? provider.topP : 1, "1");
         const maxTokens = textInput("number", provider ? provider.maxTokens : 2048, "2048");
         const timeout = textInput("number", provider ? provider.timeout : 60000, "60000");
+        const maxSteps = textInput("number", provider ? provider.maxSteps : 3, "3");
+        const stream = checkInput("流式输出", !provider || provider.stream !== false);
+        const tools = checkInput("挂载工具", !provider || provider.tools !== false);
 
         form.appendChild(field("服务名称", name));
         form.appendChild(field("接口地址 baseURL", base));
         form.appendChild(field("模型名", model));
         form.appendChild(field("API Key", key));
 
-        const row = el("div", "agt-editor-row");
+        const row = el("div", "agt-editor-row agt-params");
         row.appendChild(field("温度", temp));
+        row.appendChild(field("topP", topP));
         row.appendChild(field("maxTokens", maxTokens));
         row.appendChild(field("超时 ms", timeout));
         form.appendChild(row);
+
+        const row2 = el("div", "agt-editor-row agt-extra");
+        row2.appendChild(field("工具步数上限", maxSteps));
+        const switches = el("div", "agt-switches");
+        switches.appendChild(stream.wrap);
+        switches.appendChild(tools.wrap);
+        row2.appendChild(switches);
+        form.appendChild(row2);
         editorCard.appendChild(form);
 
         const tip = el("p", "agt-editor-tip", "协议固定为 OpenAI 兼容（POST /chat/completions）。");
@@ -4126,8 +4186,12 @@ function createSettings(options) {
                 model: model.value,
                 apiKey: key.value,
                 temperature: temp.value,
+                topP: topP.value,
                 maxTokens: maxTokens.value,
-                timeout: timeout.value
+                timeout: timeout.value,
+                maxSteps: maxSteps.value,
+                stream: stream.input.checked,
+                tools: tools.input.checked
             });
             closeEditor();
             paint();
@@ -4159,6 +4223,13 @@ function createSettings(options) {
         box.appendChild(el("div", "agt-card-line is-dim", provider.protocol === "demo"
             ? "演示模型 · auipage-demo"
             : "模型 " + provider.model + (provider.apiKey ? " · 已填密钥" : " · 无密钥")));
+        if (provider.protocol !== "demo") {
+            box.appendChild(el("div", "agt-card-line is-dim",
+                "温度 " + provider.temperature + " · topP " + provider.topP +
+                " · " + (provider.stream === false ? "非流式" : "流式") +
+                " · 工具" + (provider.tools === false ? "关闭" : "开启") +
+                " · 最多 " + (provider.maxSteps || 3) + " 步"));
+        }
 
         const result = el("p", "agt-card-result");
         box.appendChild(result);
