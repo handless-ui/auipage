@@ -24,7 +24,7 @@ npm run dev
 
 默认接本地 [ollama](https://ollama.com/) 的 `qwen3.5`；不想装 ollama 也能跑，改 `src/apis/chat.js` 里的 `baseURL` / `apiKey` / `model` 三行，接任意 OpenAI 兼容服务即可。
 
-单测 `npm test` 不依赖网络；要连同真实模型跑一遍 `AUIPAGE_OLLAMA=1 npm run test:spec`。
+单测 `npm test:unit` 不依赖网络；要连同真实模型跑一遍 `AUIPAGE_OLLAMA=1 npm run test:spec`。
 
 ## 它替你省掉什么
 

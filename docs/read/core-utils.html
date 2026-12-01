@@ -7,7 +7,7 @@
 <title>源码解读 · 纯函数：defineTool、generator 与两个转换器</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="工具形状怎么拼、回调式生产者怎么变成异步迭代器、页面消息怎么转成模型消息与入库消息。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -83,7 +83,7 @@
         },
         execute: options.execute,
         render: options.render
-    };</pre></div></div>
+    };</pre></div></div>
   <p>输入是写给开发者看的扁平结构 <code>{ name, description, parameters, execute, render }</code>，
   输出是<b>两个消费者各自要的形状</b>：<code>description</code> 被发给模型（OpenAI <code>tools</code> 格式），
   <code>execute</code> 与 <code>render</code> 留在本地给 <code>AuiPage</code> 用。</p>
@@ -155,7 +155,7 @@
         else list.push(item);
     }
     return list;
-}</pre></div></div>
+}</pre></div></div>
   <p>它是<b>整个框架里唯一决定“什么能进模型上下文”的地方</b>。三个过滤器值得逐个记。</p>
   <p><b>① 只拼 <code>text</code> 片段</b>（<code>textOf</code>）。<code>thinking</code>、<code>loading</code>、自定义类型全部不进上下文。
   思考过程回灌既不省钱也不讨好——模型会重复思考一遍。</p>
@@ -191,7 +191,7 @@ calls.forEach((call, i) =&gt; {
         tool_name: call.name,
         content: contentOf(payload)
     });
-});</pre></div></div>
+});</pre></div></div>
   <p>条件是 <code>status === "success" || status === "error"</code>。<b><code>pending</code> 的工具调用绝不能发出去</b>：
   OpenAI 协议要求每个 <code>tool_calls</code> 后面必须跟一条 <code>role: "tool"</code> 的响应，缺了会直接 400。这行过滤就是那道保险。</p>
   <p><b>③ 缺 id 时补一个稳定 id</b>：<code>call.id || ("call_" + (++seq))</code>。<code>seq</code> 是<b>本次转换内</b>的自增，
@@ -233,7 +233,7 @@ calls.forEach((call, i) =&gt; {
 
     value.messages = messages;
     return value;
-}</pre></div></div>
+}</pre></div></div>
   <p>流式过程中一段正文可能被拆成很多条 <code>cacheMessages</code>（类型切换、工具插入都会断开）。入库时不能一条条存，
   否则下次加载历史会看到十几个气泡。这个函数负责把<b>相邻且同角色</b>的消息合并成一条，<code>content</code> 数组直接 <code>push(...)</code>。</p>
   <p><b>它原地改写入参</b>：<code>value.messages = messages; return value;</code>。传进来的对象会被换掉 <code>messages</code> 字段。
@@ -299,9 +299,9 @@ calls.forEach((call, i) =&gt; {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
-<script src="../assets/js/docs.js?v=4249684a"></script>
-<script src="../assets/agent/boot.js?v=4249684a"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

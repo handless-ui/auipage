@@ -7,7 +7,7 @@
 <title>源码解读 · AuiPage 下：工具通道与收尾</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="工具卡的两段式回填、Promise.race 等界面交互、stop 与 cancel 的分岔、_finalize 的四步收尾与线程操作。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -102,7 +102,7 @@
         // 工具执行期间被取消：结果丢弃；被 stop 则继续把这次调用的结果落地
         if (task.ended || isCancelled(task)) return;
 
-        const render = this.tools_render[call.name];</pre></div></div>
+        const render = this.tools_render[call.name];</pre></div></div>
   <p><code>pending</code> 分片里做的第一件事是 <b>渲染</b>，而不是执行。渲染返回的更新函数被 <code>asUpdater</code> 归一后存进
   <code>task.tool_calls[call.id]</code>——<b>这张表是“还没完结的工具卡”登记处</b>，后面所有回填都要靠它找到卡片。</p>
   <p>然后立刻分流：<code>if (call.caller !== "frontend") return;</code>。<b>后端工具的 <code>execute</code></b> 由 <code>ChatTransport</code> 在服务端跑，
@@ -243,7 +243,7 @@ else {
     }]);
 }
 
-return;</pre></div></div>
+return;</pre></div></div>
   <p><code>else</code> 分支处理两种情况：工具没有 <code>render</code>，或者视图层没返回 <code>updater</code>（比如纯逻辑测试环境）。
   这时只做“定格卡片 + 落消息 + 回传”。</p>
   <p>注意这里的 <code>if (updater)</code>：<b>没有 updater 也要落消息</b>。视图缺失不该让历史缺一条工具结果，
@@ -272,7 +272,7 @@ return;</pre></div></div>
             }]
         });
     }
-}</pre></div></div>
+}</pre></div></div>
   <p>后端工具的结果是<b>服务端推回来的</b> <code>success</code> / <code>error</code> 分片。这里不做执行，只做回填：
   从 <code>task.tool_calls[call.id]</code> 拿到卡片更新函数，调一次，删掉登记，再落一条消息。</p>
   <p><b>外层 <code>if (task.tool_calls[call.id])</code> 是全部条件</b>：如果这张卡不存在（比如 pending 分片丢了、或者取消时已经 <code>delete</code>），
@@ -314,7 +314,7 @@ return;</pre></div></div>
 
     this._finalize(status, true, null, by, task);
     return true;
-};</pre></div></div>
+};</pre></div></div>
   <div class="code"><div class="code-head"><span class="file">packages/core/src/AuiPage.js</span><span class="ln">:348</span><button data-copy="">复制</button></div><div class="code-body"><pre>AuiPage.prototype.stop = function () {
     return this._requestEnd("stopped", "user");
 };
@@ -343,7 +343,7 @@ AuiPage.prototype._toolControl = function (task, call) {
         stop: function () { return _this._requestEnd("stopped", "tool", task); },
         cancel: function () { return _this._requestEnd("cancelled", "tool", task); }
     };
-};</pre></div></div>
+};</pre></div></div>
   <p><code>_requestEnd</code> 只做四件事：记下请求（<code>endRequest = { status, by }</code>）、<code>abort()</code> 底层请求、
   resolve <code>endSignal</code>（唤醒卡在界面等待的 race）、然后决定<b>立刻收尾还是等一拍</b>。</p>
   <p><b>“等一拍”的条件是 <code>task.busy || task.nextPending</code></b>：有分片或工具正在处理时，<code>abort()</code> 不能让它们手里的结果凭空消失。
@@ -385,7 +385,7 @@ AuiPage.prototype._toolControl = function (task, call) {
     if (typeof task.generator.return === "function") {
         callSafely(function () { return task.generator.return(); });
     }
-</pre></div></div>
+</pre></div></div>
   <p><b>第 0 步是幂等闸</b>：<code>if (!task || task.ended) return;</code> 然后<b>立刻</b> <code>task.ended = true</code>。
   因为 <code>_finalize</code> 可能被四个地方同时叫到（pump 的两条分岔、<code>_requestEnd</code> 的两条路径、兜底计时器），
   <b>先置位再干活</b>，后面无论怎么重入都只会执行一次。</p>
@@ -444,7 +444,7 @@ AuiPage.prototype._toolControl = function (task, call) {
     if (finalStatus === "error") task.reject(failure || new Error("任务执行失败"));
     else if (finalStatus === "cancelled") task.reject("已取消");
     else task.resolve();
-};</pre></div></div>
+};</pre></div></div>
   <p>第 3 步：入库。三种情况会走：<code>complete</code>、<code>stopped</code>、<code>cancelled</code>（即 <code>isHistory === true</code>），
   <code>error</code> 不走。<code>status</code> 被塞进 <code>historyMessages</code> 上作为一个字段——
   <b>存不存由 <code>MessageHistory.append</code> 自己决定</b>，框架只负责把标记递过去。</p>
@@ -489,7 +489,7 @@ AuiPage.prototype._toolControl = function (task, call) {
         });
         this.runtime.ChatContent?.init(plainMessages);
     }, [threadId]);
-};</pre></div></div>
+};</pre></div></div>
   <p><code>activeThread</code> 有两个守卫：<b>相同 id 直接返回</b>（避免重复加载）和<b>执行中不许切换</b>（<code>isExecuting && !__noLoad__</code>）。
   第二个守卫是为了不让“正在生成的对话”被切走——那会让 <code>_finalize</code> 把消息写进另一个线程。</p>
   <p><code>__noLoad__</code> 是<b>内部参数</b>（双下划线命名就是提示“别从外部传”）：跳过 <code>MessageHistory.load</code>。
@@ -517,7 +517,7 @@ AuiPage.prototype.unarchiveThread = function (threadId) {
         this.runtime.ThreadList?.unarchive(threadId);
     }, [threadId]);
 };
-</pre></div></div>
+</pre></div></div>
   <p>删除和归档都遵循同一个模式：<b>先让适配器做，成功后更新视图</b>，如果删的是当前线程就 <code>newThread()</code>。
   这是“适配器是唯一真相”的体现——视图永远等适配器确认。</p>
   <p><code>newThread()</code> 就是 <code>activeThread(undefined)</code>：清空 <code>currentMessages</code>、清空视图、不发任何请求。</p>
@@ -578,9 +578,9 @@ AuiPage.prototype.unarchiveThread = function (threadId) {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
-<script src="../assets/js/docs.js?v=4249684a"></script>
-<script src="../assets/agent/boot.js?v=4249684a"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

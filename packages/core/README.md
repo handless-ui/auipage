@@ -101,7 +101,7 @@ npm install --save @auipage/core
 
 | 你的情况 | 可以换成 | 会失去什么 |
 | --- | --- | --- |
-| 只做一个 React 聊天页 | `assistant-ui`、Vercel AI SDK 的 `useChat` | 上手更快，但状态与组件绑定，换框架要重写 |
+| 只做一个 React 聊天页 | `@auipage/react`、Vercel AI SDK 的 `useChat` | 上手更快，但状态与组件绑定，换框架要重写 |
 | 不需要会话列表和历史 | 自己写一个消息数组 + 渲染循环 | 代码更短，但流式拼接、工具状态要自己管 |
 | 已有内部聊天框架 | 直接复用，只在服务端接 `@auipage/model` | 少一层适配，但没有跨端复用 |
 | UI 极简、只要文本 | 自己写 `AsyncGenerator` + `requestAnimationFrame` | 没有会话/历史/工具的统一流程 |

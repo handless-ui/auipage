@@ -1,8 +1,8 @@
 <!--meta {"title": "源码解读 · fetch：Promise 与事件的双通道", "desc": "createFetch 的工厂形状、hooks 四个口子、超时与取消如何收敛成一条路、SSE 缓冲与 error 补发，以及两个 adapter 的真实差异。", "section": "read", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 02</em>fetch：Promise 与事件的双通道</h1>
-<p class="lede"><code>@auipage/fetch</code> 273 行，没有依赖，要被浏览器和 Node 同时跑。它最不常规的地方是<b>一次请求返回两个东西</b>：一个 Promise，和一个能一直 <code>on('data')</code> 的对象。</p>
-<div class="badges"><span class="badge">273 行</span><span class="badge">零依赖</span><span class="badge">双端</span><span class="badge">SSE 自动识别</span></div></div>
+<p class="lede"><code>@auipage/fetch</code> 419 行，没有依赖，要被浏览器和 Node 同时跑。它最不常规的地方是<b>一次请求返回两个东西</b>：一个 Promise，和一个能一直 <code>on('data')</code> 的对象。</p>
+<div class="badges"><span class="badge">419 行</span><span class="badge">零依赖</span><span class="badge">双端</span><span class="badge">SSE 自动识别</span></div></div>
 
 <section class="block">
   <div class="block-head"><span class="idx">01</span><h2>为什么既要 Promise 又要事件</h2></div>
@@ -62,7 +62,7 @@
 <section class="block">
   <div class="block-head"><span class="idx">04</span><h2>Response：一个带终态的迷你状态机</h2></div>
   <div class="prose">
-  <p><code>Response.js</code> 101 行，核心是六个私有字段。<code>_done</code> 管“还能不能继续推”，<code>_sseMode</code> / <code>_sseBuffer</code> 管 SSE 切块，
+  <p><code>Response.js</code> 109 行，核心是五个私有字段。<code>_done</code> 管“还能不能继续推”，<code>_sseMode</code> / <code>_sseBuffer</code> 管 SSE 切块，
   <code>_cancel</code> 管中断，<code>_errorPending</code> 管“错误来得太早”：</p>
   {{src packages/fetch/src/response.js#state}}
   <p><code>_push</code> 的第一行是全部状态机的入口判据：</p>
@@ -105,7 +105,7 @@
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">07</span><h2>39 行的 emitter，只做对了两件事</h2></div>
+  <div class="block-head"><span class="idx">07</span><h2>41 行的 emitter，只做对了两件事</h2></div>
   <div class="prose">
   <p>不用 Node 的 <code>events</code>、不用第三方库，是因为这个包要能在浏览器里跑，而它需要的功能只有 <code>on</code> / <code>off</code> / <code>emit</code> 三个。</p>
   {{src packages/fetch/src/emitter.js#emit}}

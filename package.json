@@ -1,19 +1,18 @@
 {
   "name": "auipage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "智能体快速开发框架，用于快速开发智能体网页应用。",
   "type": "module",
   "scripts": {
-    "docs": "node apis/agent/build.mjs && node apis/build.mjs",
-    "docs:agent": "node apis/agent/build.mjs",
+    "docs:build": "node apis/agent/build.mjs && node apis/build.mjs",
     "docs:dev": "node apis/agent/build.mjs && node apis/build.mjs --serve",
     "prepublishOnly": "node ./scripts/publish.js --mode=error",
     "publish": "npm run build && node ./scripts/publish.js --mode=publish",
     "postinstall": "node ./scripts/postinstall.js && npm run build",
     "build": "node ./scripts/build.js",
     "dev": "node index.js",
-    "test": "node test/index.unit.js",
-    "test:spec": "node test/index.spec.js"
+    "test:unit": "node --conditions=development test/index.unit.js",
+    "test:spec": "node --conditions=development test/index.spec.js"
   },
   "repository": {
     "type": "git",
@@ -22,7 +21,24 @@
   "keywords": [
     "ui",
     "page",
-    "agent"
+    "agent",
+    "framework",
+    "web",
+    "intelligent",
+    "webapp",
+    "web application",
+    "web development",
+    "javascript",
+    "typescript",
+    "react",
+    "vue",
+    "svelte",
+    "angular",
+    "web components",
+    "llm",
+    "ai",
+    "chatbot",
+    "assistant"
   ],
   "author": "zxl20070701",
   "license": "MIT",
@@ -31,12 +47,13 @@
   },
   "homepage": "https://github.com/handless-ui/auipage#readme",
   "devDependencies": {
-    "@oipage/cli": "0.3.0",
-    "@oipage/shader": "0.1.0",
+    "@oipage/cli": "^1.0.0-alpha.0",
+    "@oipage/shader": "^0.1.0",
     "@oipage/testjs": "^0.1.1",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-node-resolve": "^15.2.3",
-    "rollup": "^3.20.6"
+    "rollup": "^3.20.6",
+    "rollup-plugin-terser": "^7.0.2"
   },
   "dependencies": {
     "@auipage/agent": "workspace:^",

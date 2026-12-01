@@ -7,7 +7,7 @@
 <title>源码解读 · agent：工具循环与两条回传通道</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="Agent 构造、system 原地注入、runConversation 的 maxSteps 循环、callFuns 的并发与失败转文本、createTool 的后端事件与前端 globalThis 回传。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -46,7 +46,7 @@
       <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="on">18 · agent：工具循环</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的五个字段，和 maxSteps 的 0</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></div><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="on">18 · agent：工具循环</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的六个字段，和 maxSteps 的 0</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></div><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
     </div>
@@ -57,19 +57,19 @@
 <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="on">18 · agent：工具循环</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的五个字段，和 maxSteps 的 0</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></div><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="on">18 · agent：工具循环</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的六个字段，和 maxSteps 的 0</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></div><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
 
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 04</em>agent：工具循环与两条回传通道</h1>
-<p class="lede"><code>@auipage/agent</code> 200 行，四个文件。它负责“让模型能动手”：一轮模型输出工具调用，执行，把结果塞回去，再来一轮。难点在<b>工具可能跑在浏览器里</b>。</p>
-<div class="badges"><span class="badge">200 行</span><span class="badge">4 个文件</span><span class="badge">maxSteps</span><span class="badge">前端工具</span></div></div>
+<p class="lede"><code>@auipage/agent</code> 251 行，四个文件。它负责“让模型能动手”：一轮模型输出工具调用，执行，把结果塞回去，再来一轮。难点在<b>工具可能跑在浏览器里</b>。</p>
+<div class="badges"><span class="badge">251 行</span><span class="badge">4 个文件</span><span class="badge">maxSteps</span><span class="badge">前端工具</span></div></div>
 
-<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的五个字段，和 maxSteps 的 0</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></div></nav>
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的六个字段，和 maxSteps 的 0</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></div></nav>
 <section class="block" id="s-01">
-  <div class="block-head"><span class="idx">01</span><h2>Agent 的五个字段，和 maxSteps 的 0</h2></div>
+  <div class="block-head"><span class="idx">01</span><h2>Agent 的六个字段，和 maxSteps 的 0</h2></div>
   <div class="prose">
   <div class="code"><div class="code-head"><span class="file">packages/agent/src/index.js</span><span class="ln">:9</span><button data-copy="">复制</button></div><div class="code-body"><pre>this.model = new Model(option.model);
 this.tools = option.tools || [];
@@ -80,7 +80,7 @@ this.stream = option.stream || false;
 this.maxSteps = option.maxSteps &gt; 0 ? option.maxSteps : 0;
 
 // 取消信号，透传给每次模型请求
-this.signal = option.signal || null;</pre></div></div>
+this.signal = option.signal || null;</pre></div></div>
   <p><code>model</code> 被包成 <code>new Model(option.model)</code>，所以外部传的是<b>普通配置对象</b>，不是 <code>Model</code> 实例。
   这样在配置里写死 <code>{ model, apiKey, baseURL }</code> 就能用，不必自己 <code>import</code> 一次。</p>
   <p><code>maxSteps = option.maxSteps &gt; 0 ? option.maxSteps : 0</code> 这一行看起来啰嗦（等价于“不是正数就当 0”），但它<b>防的是 <code>undefined</code>、
@@ -103,7 +103,7 @@ this.signal = option.signal || null;</pre></div></div>
             content: this.systemPrompt
         });
     }
-}</pre></div></div>
+}</pre></div></div>
   <p>这里是<b>原地 <code>unshift</code></b>，会改掉调用方传进来的 <code>messages</code>。注释写得很明确：“原地修改，保持契约”。</p>
   <p>为什么不返回一个新数组？因为上层（<code>core</code> 的 <code>sendMessage</code>）在多轮里会一直复用同一个 <code>messages</code>：
   用户发第二条消息时，它希望看到的是“完整历史”，而不是每一轮都被重新包一次。原地改一次，历史里就多一条 system；
@@ -139,7 +139,7 @@ for (let step = 1; step &lt;= maxSteps; step++) {
 
     result.tool_calls.forEach((call, i) =&gt; {
         messages.push(toToolMessage(call, toolResults[i]));
-    });</pre></div></div>
+    });</pre></div></div>
   <p><code>maxSteps</code> 的循环是 <b><code>for (let step = 1; step &lt;= maxSteps; step++)</code></b>，没有 <code>while (true)</code>，也没有递归。
   这样“超限”一定落在函数末尾那个 <code>throw</code> 上，而不是栈溢出——错误信息里还能带上真实的配置值。</p>
   <p><b>一轮的结果被拆成最多两条消息</b>：<code>appendAssistantMessage</code> 先推 <code>{ role:'assistant', content }</code>，
@@ -185,7 +185,7 @@ for (let step = 1; step &lt;= maxSteps; step++) {
         // 工具内部报错（含同步抛错）也不要阻断对话，转成字符串继续往下走
         return Promise.resolve(tool.execute(args)).catch(e =&gt; "运行出错:" + e);
     } catch (e) {
-        return Promise.resolve("运行出错:" + e);</pre></div></div>
+        return Promise.resolve("运行出错:" + e);</pre></div></div>
   <p><b>并发来自 <code>map</code> + <code>Promise.all</code></b>：所有工具同时开始，等最慢的那个。
   但这里有个容易被忽略的点：<code>map</code> 里的函数是<b>同步返回 Promise</b> 的，说明每个工具的执行都已经<b>立即启动</b>了——
   包括“工具不存在”“参数解析失败”这类根本不会执行的，也返回一个已 resolve 的 Promise 占位。<b>用 <code>Promise.resolve</code> 而不是 <code>null</code></b>，
@@ -227,7 +227,7 @@ for (let step = 1; step &lt;= maxSteps; step++) {
     // 失败继续抛出，由 callFuns 统一转成给模型的错误文本
     if (status === "error") throw result;
 
-    return result;</pre></div></div>
+    return result;</pre></div></div>
   <p><b>两次 <code>ms.send</code>，一次 <code>pending</code>、一次 <code>success/error</code></b>。第二次发送用的是
   <code>initOption({ status, result }, toolInfo)</code>，而 <code>initOption</code> 的实现是<b>把 <code>setOption</code> 的键逐个写入第二个参数并返回它</b>——
   也就是说，<b>发出去的是同一个 <code>toolInfo</code> 对象，只是多了 <code>status</code> 和 <code>result</code></b>。
@@ -286,7 +286,7 @@ for (let step = 1; step &lt;= maxSteps; step++) {
 </main>
 <nav class="toc-rail" aria-label="本页目录">
 <div class="toc-rail-head"><span>本页目录</span><em>7 节</em></div>
-<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的五个字段，和 maxSteps 的 0</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></li></ol>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>Agent 的六个字段，和 maxSteps 的 0</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>system 提示词：原地改数组，还是新建数组</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>runConversation：一轮对话其实是两条 assistant 消息</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>callFuns：并发执行，失败当文本</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>createTool 的后端分支：同一个对象被改写两次</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>前端工具：先建 Promise，再发事件</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>整条链路的边界条件</span></a></li></ol>
 <a class="toc-top" href="#main">↑ 回到顶部</a>
 </nav>
 
@@ -331,9 +331,9 @@ for (let step = 1; step &lt;= maxSteps; step++) {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

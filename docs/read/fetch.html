@@ -7,7 +7,7 @@
 <title>源码解读 · fetch：Promise 与事件的双通道</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="createFetch 的工厂形状、hooks 四个口子、超时与取消如何收敛成一条路、SSE 缓冲与 error 补发，以及两个 adapter 的真实差异。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -46,7 +46,7 @@
       <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="on">16 · fetch：双通道</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>39 行的 emitter，只做对了两件事</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a><a href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></div><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="on">16 · fetch：双通道</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>41 行的 emitter，只做对了两件事</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a><a href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></div><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
     </div>
@@ -57,17 +57,17 @@
 <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="on">16 · fetch：双通道</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>39 行的 emitter，只做对了两件事</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a><a href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></div><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="on">16 · fetch：双通道</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>41 行的 emitter，只做对了两件事</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a><a href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></div><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
 
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 02</em>fetch：Promise 与事件的双通道</h1>
-<p class="lede"><code>@auipage/fetch</code> 273 行，没有依赖，要被浏览器和 Node 同时跑。它最不常规的地方是<b>一次请求返回两个东西</b>：一个 Promise，和一个能一直 <code>on('data')</code> 的对象。</p>
-<div class="badges"><span class="badge">273 行</span><span class="badge">零依赖</span><span class="badge">双端</span><span class="badge">SSE 自动识别</span></div></div>
+<p class="lede"><code>@auipage/fetch</code> 419 行，没有依赖，要被浏览器和 Node 同时跑。它最不常规的地方是<b>一次请求返回两个东西</b>：一个 Promise，和一个能一直 <code>on('data')</code> 的对象。</p>
+<div class="badges"><span class="badge">419 行</span><span class="badge">零依赖</span><span class="badge">双端</span><span class="badge">SSE 自动识别</span></div></div>
 
-<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>39 行的 emitter，只做对了两件事</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a><a class="chip" href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></div></nav>
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>41 行的 emitter，只做对了两件事</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a><a class="chip" href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></div></nav>
 <section class="block" id="s-01">
   <div class="block-head"><span class="idx">01</span><h2>为什么既要 Promise 又要事件</h2></div>
   <div class="prose">
@@ -96,7 +96,7 @@
 
     // adapter 调用前先把 response 交出去，确保 .then(res =&gt; ...) 里能立刻 on(...) 注册监听
     // 用 queueMicrotask 推后一拍，避免同步 resolve 后用户立刻注册的监听错过首个 data
-    queueMicrotask(() =&gt; resolve(response));</pre></div></div>
+    queueMicrotask(() =&gt; resolve(response));</pre></div></div>
   <p>三个决定值得逐个说。</p>
   <p><b>返回 Promise 而不是直接返回对象</b>：因为 <code>options.url</code> 缺失这种参数错误必须能被 <code>catch</code> 到。如果直接返回 <code>Response</code>，这类错误只能从 <code>error</code> 事件里取，调用方写 <code>try/catch</code> 就抓不到。</p>
   <p><b><code>queueMicrotask(() =&gt; resolve(response))</code> 推后一拍</b>：这是全文件最容易看漏的一行。调用方拿到 <code>response</code> 是在 <code>.then</code> 回调里，
@@ -153,7 +153,7 @@
     response._push('error', err);
     reject(err);
   }
-};</pre></div></div>
+};</pre></div></div>
   <p><b><code>status</code> / <code>ok</code> 在这里落地</b>，adapter 不再关心语义，只报数字。</p>
   <p><b>SSE 判定写了两种取值方式</b>：浏览器给的是 <code>Headers</code> 对象（要 <code>.get()</code>），Node 给的是普通对象（要 <code>[]</code>）。
   这一行 <code>(typeof headers.get === 'function' &amp;&amp; headers.get('content-type')) || headers['content-type']</code> 就是为跨端准备的，
@@ -205,7 +205,7 @@ try {
   return;
 }
 // adapter 允许返回 Promise，失败也要走同一条错误通道
-if (ret &amp;&amp; typeof ret.then === 'function') ret.then(null, hooks.onError);</pre></div></div>
+if (ret &amp;&amp; typeof ret.then === 'function') ret.then(null, hooks.onError);</pre></div></div>
   <p>这段里有两层 signal：外面传进来的 <code>options.signal</code>，和内部 <code>new AbortController()</code> 的 <code>controller.signal</code>。
   <b>真正交给 adapter 的只有内部那个</b>（<code>Object.assign({}, options, { signal: controller.signal })</code>）。
   外部 signal 做的事只有一件：<code>addEventListener('abort', ...)</code> 转发成 <code>controller.abort()</code>。</p>
@@ -222,7 +222,7 @@ if (ret &amp;&amp; typeof ret.then === 'function') ret.then(null, hooks.onError)
 <section class="block" id="s-04">
   <div class="block-head"><span class="idx">04</span><h2>Response：一个带终态的迷你状态机</h2></div>
   <div class="prose">
-  <p><code>Response.js</code> 101 行，核心是六个私有字段。<code>_done</code> 管“还能不能继续推”，<code>_sseMode</code> / <code>_sseBuffer</code> 管 SSE 切块，
+  <p><code>Response.js</code> 109 行，核心是五个私有字段。<code>_done</code> 管“还能不能继续推”，<code>_sseMode</code> / <code>_sseBuffer</code> 管 SSE 切块，
   <code>_cancel</code> 管中断，<code>_errorPending</code> 管“错误来得太早”：</p>
   <div class="code"><div class="code-head"><span class="file">packages/fetch/src/response.js</span><span class="ln">:8</span><button data-copy="">复制</button></div><div class="code-body"><pre>this.status = 0;
 this.headers = {};
@@ -231,7 +231,7 @@ this._done = false; // 标记是否已经 end/error，防止重复触发
 this._sseMode = false; // SSE 模式：按 \n\n 分割事件，提取 data: 字段原始字符串
 this._sseBuffer = ''; // SSE 缓冲区，处理 chunk 边界
 this._cancel = null; // 由 createFetch 注入，用于中断底层请求
-this._errorPending = null; // 消费者还没来得及注册时就发生的错误，注册后补发</pre></div></div>
+this._errorPending = null; // 消费者还没来得及注册时就发生的错误，注册后补发</pre></div></div>
   <p><code>_push</code> 的第一行是全部状态机的入口判据：</p>
   <p><code>if (this._done &amp;&amp; type !== 'error') return;</code> —— 这就是入口判据。</p>
   <p><b>为什么 <code>error</code> 能穿过 <code>_done</code></b>：已经 <code>end</code> 的请求理论上不该再出错，但真实世界里 Node 的 <code>req</code> 在 <code>end</code> 之后仍可能吐
@@ -258,7 +258,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
       this.emit('data', payload);
     }
   }
-  return;</pre></div></div>
+  return;</pre></div></div>
   <p><code>split(/\r{0,1}\n\r{0,1}\n/)</code> 里那个 <code>{0,1}</code> 不是炫技，是等价于 <code>\r?</code> 的显式写法（有的服务端发 <code>\r\n</code>，有的只发 <code>\n</code>）。
   <b><code>parts.pop()</code> 拿到的最后一段</b>永远可能是“没写完的事件”，所以它被塞回 <code>_sseBuffer</code> 等下一块数据，不解析。
   这是整套流式解析不掉字的唯一保证。</p>
@@ -271,7 +271,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
     }
   }
   if (dataLines.length === 0) return null;
-  return dataLines.join('\n');</pre></div></div>
+  return dataLines.join('\n');</pre></div></div>
   <p><b>只认 <code>data:</code>，<code>event:</code> / <code>id:</code> / <code>retry:</code> 一律忽略</b>，多行 <code>data:</code> 用 <code>\n</code> 拼回去（SSE 规范就是这么定义的）。
   没有 <code>data:</code> 的块返回 <code>null</code>——注释行（以 <code>:</code> 开头的 keep-alive）就靠这个被自然丢掉，不需要额外判断。</p>
   <p><code>end</code> 时还有一次 flush：<code>if (_sseMode &amp;&amp; _sseBuffer.trim())</code>。原因是有些服务端最后一条事件后面不带空行，
@@ -290,7 +290,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
     // 异步补发，避免在注册栈里同步回调
     queueMicrotask(() =&gt; this.emit('error', err));
   }
-  return this;</pre></div></div>
+  return this;</pre></div></div>
   <p>典型场景：URL 写错，<code>adapter</code> 在同一个 tick 内就 <code>onError</code> 了，而调用方还在 <code>.then(res =&gt; res.on('error', ...))</code> 的路上。
   直接 <code>emit</code> 出去，这个错误就<b>永久丢失</b>（native EventEmitter 在这种情况下会直接抛未捕获异常）。</p>
   <p>所以 <code>_push('error')</code> 会先检查有没有监听器；没有就存进 <code>_errorPending</code>，等 <code>on('error')</code> 注册时补发。
@@ -301,7 +301,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
 </section>
 
 <section class="block" id="s-07">
-  <div class="block-head"><span class="idx">07</span><h2>39 行的 emitter，只做对了两件事</h2></div>
+  <div class="block-head"><span class="idx">07</span><h2>41 行的 emitter，只做对了两件事</h2></div>
   <div class="prose">
   <p>不用 Node 的 <code>events</code>、不用第三方库，是因为这个包要能在浏览器里跑，而它需要的功能只有 <code>on</code> / <code>off</code> / <code>emit</code> 三个。</p>
   <div class="code"><div class="code-head"><span class="file">packages/fetch/src/emitter.js</span><span class="ln">:24</span><button data-copy="">复制</button></div><div class="code-body"><pre>emit(event, ...args) {
@@ -316,7 +316,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
       console.error(e);
     }
   }
-  return true;</pre></div></div>
+  return true;</pre></div></div>
   <p><b><code>list.slice()</code></b>：先复制再遍历。否则监听器里调 <code>off(event, other)</code> 会让数组长度变化，后面的监听器被跳过——这类 bug 只在“取消订阅发生在派发过程中”时复现，极难查。</p>
   <p><b><code>try/catch</code></b>：单个监听器抛错不许影响其它监听器，也不许变成进程级异常。代价是错误被降级成 <code>console.error</code>，
   在生产环境里可能没人看。这是“流式渲染不能因为一个 UI 回调挂掉而断流”的必然代价：<code>core</code> 那边每个 chunk 都会调一次渲染。</p>
@@ -332,7 +332,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
   import('http'),
   import('https'),
   import('url')
-]);</pre></div></div>
+]);</pre></div></div>
   <p><b>为什么把这三个 import 放在函数里</b>：打包器（webpack / vite / rollup）会静态扫描顶层 <code>import</code>，一旦看到 <code>'http'</code>
   就会报“Node 内置模块无法在浏览器解析”，哪怕这段代码运行不到。<code>await import()</code> 是动态的，扫描器看不到，浏览器构建就能过。
   代价是每次请求多一次已缓存的模块解析，可以忽略。</p>
@@ -345,7 +345,7 @@ this._errorPending = null; // 消费者还没来得及注册时就发生的错�
     return;
   }
   signal.addEventListener('abort', () =&gt; {
-    req.destroy(new Error('请求已取消'));</pre></div></div>
+    req.destroy(new Error('请求已取消'));</pre></div></div>
   <p>取消走 <code>req.destroy(err)</code>，错误从 <code>req</code> 的 <code>error</code> 事件回来——所以 adapter 不需要自己 <code>onError</code>，只要不吞错误就行。</p>
   <p>浏览器端相反，原生 <code>fetch</code> 已经解压、已经处理重定向、已经带 <code>signal</code>，唯一要自己干的是读流：</p>
   <div class="code"><div class="code-head"><span class="file">packages/fetch/src/adapter-browser.js</span><span class="ln">:27</span><button data-copy="">复制</button></div><div class="code-body"><pre>const reader = res.body.getReader();
@@ -363,7 +363,7 @@ const decoder = new TextDecoder('utf-8');
         return;
       }
       // value 是 Uint8Array，解码为字符串
-      onData(decoder.decode(value, { stream: true }));</pre></div></div>
+      onData(decoder.decode(value, { stream: true }));</pre></div></div>
   <p><code>decoder.decode(value, { stream: true })</code> 里的 <code>stream: true</code> 是同一个问题的浏览器版本：<code>TextDecoder</code> 默认假定每次输入都是完整文本，
   加了这个选项才会把“半个 UTF-8 字符”留到下一次解码。少了它，中文流式输出会零星蹦出 <code>�</code>。</p>
   <p><code>if (!res.body)</code> 单独处理：204 或 <code>HEAD</code> 请求没有 body，<code>getReader()</code> 会抛 <code>TypeError</code>。</p>
@@ -379,7 +379,7 @@ const decoder = new TextDecoder('utf-8');
 
 const adapter = isBrowser ? browserAdapter : nodeAdapter;
 
-const fetch = createFetch(adapter);</pre></div></div>
+const fetch = createFetch(adapter);</pre></div></div>
   <p>判据是 <code>window</code> 且 <code>window.document</code>。用两个条件而不是只看 <code>window</code>，是为了避开 Web Worker（有 <code>self</code> 没有
   <code>document</code>）——Worker 里其实也能用原生 <code>fetch</code>，但会被判成 Node 分支，这是当前的已知边界。</p>
   <p><b>SSR 环境</b>：Node 里跑、没有 <code>window</code>，会正确落到 <code>nodeAdapter</code>。这也是注释里那句“SSR 环境需要 polyfill 时也能正确走 nodeAdapter”的意思：
@@ -396,7 +396,7 @@ const fetch = createFetch(adapter);</pre></div></div>
 </main>
 <nav class="toc-rail" aria-label="本页目录">
 <div class="toc-rail-head"><span>本页目录</span><em>9 节</em></div>
-<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>39 行的 emitter，只做对了两件事</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a></li><li><a class="toc-item" href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></li></ol>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>为什么既要 Promise 又要事件</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>hooks 的四个口子，和 SSE 是怎么被认出来的</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>超时和取消，最后都变成同一个 abort</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>Response：一个带终态的迷你状态机</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>SSE 切块：为什么要留最后一段</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>错误比监听器先到，怎么办</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>41 行的 emitter，只做对了两件事</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>两个 adapter：一个懒加载，一个读流</span></a></li><li><a class="toc-item" href="#s-09" data-toc="s-09"><i>09</i><span>选 adapter：一行环境判断的边界</span></a></li></ol>
 <a class="toc-top" href="#main">↑ 回到顶部</a>
 </nav>
 
@@ -441,9 +441,9 @@ const fetch = createFetch(adapter);</pre></div></div>
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

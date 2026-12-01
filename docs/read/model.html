@@ -7,7 +7,7 @@
 <title>源码解读 · model：请求拼装与流式解析</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="Model 三个字段、settled 幂等、流式与非流式共用的 handleChoices、parseString 的输入契约、tool_calls 双路归并与 think 标签的软切分。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -82,7 +82,7 @@
     this.temperature = fields.temperature;
     this.topP = fields.topP;
     this.maxTokens = fields.maxTokens;
-    this.timeout = fields.timeout;</pre></div></div>
+    this.timeout = fields.timeout;</pre></div></div>
   <p>不校验是刻意的：<code>model</code> 名字可以是任何服务商的任何模型，<code>baseURL</code> 可以是自建网关、代理、本地 <code>ollama</code>，
   校验只会把本来能用的组合挡在外面。<b>配置错误会在第一次请求时以 HTTP 错误的形式暴露</b>，界面上还看得见，比构造期抛错更实用。</p>
   <p>只有一处“规整”发生在请求时，而不是构造时：<code>this.baseURL.replace(/\/+$/, "")</code>。
@@ -109,7 +109,7 @@ const finish = (fn, value) =&gt; {
     settled = true;
     fn(value);
 };
-const fail = value =&gt; finish(reject, toError(value, "模型请求失败"));</pre></div></div>
+const fail = value =&gt; finish(reject, toError(value, "模型请求失败"));</pre></div></div>
   <p>五个变量各有分工：<code>state</code> 是<b>输出累加器</b>（<code>content</code> 与 <code>tool_calls</code> 最后原样返回给 agent），
   <code>buffer</code> 只在非流式下用（把整段响应攒起来一次性解析），<code>httpError</code> / <code>streamError</code> 记录“已经出过错”，
   <code>settled</code> 保证 Promise 只结束一次。</p>
@@ -152,7 +152,7 @@ const topP = params.topP != null ? params.topP : this.topP;
 const maxTokens = params.maxTokens != null ? params.maxTokens : this.maxTokens;
 if (temperature != null) body.temperature = temperature;
 if (topP != null) body.top_p = topP;
-if (maxTokens != null) body.max_tokens = maxTokens;</pre></div></div>
+if (maxTokens != null) body.max_tokens = maxTokens;</pre></div></div>
   <p><b><code>tools: params.tools.map(tool =&gt; tool.description)</code></b> 这一行是 model 与 agent 之间唯一的契约点。<code>CreateTool</code> 产出的对象是
   <code>{ description, execute }</code>，而 OpenAI 协议只认 <code>{ type: 'function', function: {...} }</code>。所以这里做了一次<b>降维</b>：
   只把 <code>description</code> 发出去，<code>execute</code> 留在进程内。<b>函数永远不出本地</b>，这也是这套框架敢让前端工具直接跑在页面里的原因。</p>
@@ -179,7 +179,7 @@ if (maxTokens != null) body.max_tokens = maxTokens;</pre></div></div>
         parsed = parseString(chunk.toString());
     } catch (e) {
         streamError = e;
-        fail(e);</pre></div></div>
+        fail(e);</pre></div></div>
   <p><b>流式</b>：每个 chunk 立刻 <code>parseString</code>，可能一次解析出多条事件（一个 chunk 里塞了两个 <code>data:</code>），
   所以结果被 <code>Array.isArray(parsed) ? parsed : [parsed]</code> 归一，再逐条把 <code>item.choices</code> 交给 <code>handleChoices</code>。</p>
   <p><b>非流式</b>：<code>data</code> 时只做 <code>buffer += chunk</code>，什么都不解析。等到 <code>end</code> 事件，才把整段 buffer 解析成
@@ -207,13 +207,13 @@ if (maxTokens != null) body.max_tokens = maxTokens;</pre></div></div>
   <li>NDJSON，逐行一个 JSON（跳过空行与 <code>:</code> 开头的注释行）。</li>
   </ul>
   <div class="code"><div class="code-head"><span class="file">packages/model/src/parseString.js</span><span class="ln">:38</span><button data-copy="">复制</button></div><div class="code-body"><pre>text = text.replace(/data:\s*\[DONE\]$/, "").trim();
-if (text === "" || text === "[DONE]") return [];</pre></div></div>
+if (text === "" || text === "[DONE]") return [];</pre></div></div>
   <p><code>data: [DONE]</code> 的处理有个细节：它先 <code>replace(/data:\s*\[DONE\]$/,"")</code> <b>再</b> <code>.trim()</code>。
   因为结束标记经常紧跟在最后一条事件后面（<code>...}\n\ndata: [DONE]</code>），单独判断会漏掉；剥掉之后剩下的内容继续按正常事件解析，
   所以一段文本里“最后一条事件 + [DONE]”能一次拿到两条结果。</p>
   <p>空串和 <code>[DONE]</code> 返回 <code>[]</code>，<b>而不是 <code>null</code></b>：调用方统一按“数组”处理，省掉一次类型判断。</p>
   <div class="code"><div class="code-head"><span class="file">packages/model/src/parseString.js</span><span class="ln">:48</span><button data-copy="">复制</button></div><div class="code-body"><pre>const parts = text.split(/\r?\n\r?\ndata: /);
-if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, text)));</pre></div></div>
+if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, text)));</pre></div></div>
   <p>多条事件的切分点写死为 <code>/\r?\n\r?\ndata: </code>——带空行、带 <code>data: </code> 空格。<b>这是脆弱的</b>：
   如果服务端发 <code>data:</code> 后面没有空格，或事件之间用 <code>\r\n\r\n</code> 且无空格，这个分支就切不开，会落到最后的 <code>SyntaxError</code>。
   现实里 OpenAI 兼容服务都用这个格式，所以够用；但它不是通用 SSE 解析器，这一点必须知道。</p>
@@ -260,7 +260,7 @@ if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, t
         return;
     }
 
-    appendArguments(slot, toolCall);</pre></div></div>
+    appendArguments(slot, toolCall);</pre></div></div>
   <p>判定顺序是三层兜底：</p>
   <p><b>1. 有 <code>id</code></b> → 当作新调用，先按 <code>id</code> 查重：已存在就只追加参数（同一条 <code>id</code> 被重复下发的情况），
   不存在就 <code>normalizeCall</code> 建槽并登记到 <code>_toolSlots[index]</code>。
@@ -285,7 +285,7 @@ if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, t
     for (let len = max; len &gt; 0; len--) {
         if (text.endsWith(tag.slice(0, len))) return len;
     }
-    return 0;</pre></div></div>
+    return 0;</pre></div></div>
   <p><code>partialTagLength</code> 从“最长可能前缀”往短里试，返回<b>文本尾部与标签前缀重合的长度</b>。
   比如 <code>text = "abc&lt;thi"</code>、<code>tag = "&lt;/think&gt;"</code>，它会返回 <code>4</code>，于是最后 4 个字符被扣下来存进
   <code>state.thinkBuf</code>，等下一块到了再拼回去判断。<b>注意 <code>max = tag.length - 1</code></b>：整标签不会是“前缀”，排除掉它才能避免死循环。</p>
@@ -353,9 +353,9 @@ if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, t
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
-<script src="../assets/js/docs.js?v=4249684a"></script>
-<script src="../assets/agent/boot.js?v=4249684a"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

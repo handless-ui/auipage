@@ -1,10 +1,19 @@
 {
     "name": "@auipage/types",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "@auipage/types",
     "type": "module",
     "typings": "index.d.ts",
     "sideEffects": false,
+    "files": [
+        "*.d.ts",
+        "CHANGELOG",
+        "AUTHORS.txt",
+        ".mailmap",
+        "LICENSE",
+        "README.md",
+        "package.json"
+    ],
     "scripts": {},
     "keywords": [
         "ui",

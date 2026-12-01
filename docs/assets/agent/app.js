@@ -1,5 +1,5 @@
 /* 由 apis/agent/build.mjs 生成，勿手改 */
-// #doc:merge
+/*! @auipage/core v0.2.0 */
 function toHistoryMessages (value) {
 
     let messages = [], index = -1;
@@ -17,11 +17,8 @@ function toHistoryMessages (value) {
     value.messages = messages;
     return value;
 }
-// #end
 
-// 挂载适配器/运行时：name 缺失时回退到配置对象的 key，避免直接崩
-// #doc:mount
-function mount(aui, list, suffix) {
+// 挂载适配器/运行时：name 缺失时回退到配置对象的 key，避免直接崩function mount(aui, list, suffix) {
     const result = {};
     for (const [key, instance] of Object.entries(list || {})) {
         if (!instance) continue;
@@ -30,12 +27,7 @@ function mount(aui, list, suffix) {
         result[name.replace(suffix, "") || key.replace(suffix, "")] = instance;
     }
     return result;
-}
-// #end
-
-// 适配器调用：Promise 就等完成，同步值直接处理，同步返回 undefined 视为未实现
-// #doc:invoke
-function invoke(target, method, apply, args) {
+}// 适配器调用：Promise 就等完成，同步值直接处理，同步返回 undefined 视为未实现function invoke(target, method, apply, args) {
     if (!target || typeof target[method] !== "function") return;
     let ret;
     try {
@@ -49,12 +41,7 @@ function invoke(target, method, apply, args) {
         return;
     }
     if (typeof apply === "function") apply(ret);
-}
-// #end
-
-// 安全调用：返回值可能为 void / Promise，异常与拒绝都不外泄
-// #doc:safe
-function callSafely(fn, arg) {
+}// 安全调用：返回值可能为 void / Promise，异常与拒绝都不外泄function callSafely(fn, arg) {
     if (typeof fn !== "function") return;
     try {
         const ret = fn(arg);
@@ -65,31 +52,16 @@ function callSafely(fn, arg) {
 // 视图更新函数：runtime 的 append 允许返回 void（类型契约如此），这里统一兜底
 function asUpdater(ret) {
     return typeof ret === "function" ? ret : null;
-}
-// #end
-
-// content 规范化为片段数组：字符串按整段处理，避免逐字符渲染
-// #doc:content
-function normalizeContent(content) {
+}// content 规范化为片段数组：字符串按整段处理，避免逐字符渲染function normalizeContent(content) {
     if (Array.isArray(content)) return content;
     if (content === void 0 || content === null) return [];
     if (typeof content === "string") return content === "" ? [] : [{ type: "text", text: content }];
     return [content];
-}
-// #end
-
-// 取消时等待 next() 落定的兜底上限（毫秒），防止适配器忽略 signal 时页面停在执行中
-// #doc:cancelchk
-const DEFAULT_STOP_TIMEOUT = 5000;
+}// 取消时等待 next() 落定的兜底上限（毫秒），防止适配器忽略 signal 时页面停在执行中const DEFAULT_STOP_TIMEOUT = 5000;
 
 // 被取消的任务：后续分片与工具结果一律丢弃；被 stop 则继续把结果落地
 function isCancelled(task) {
-    return !!(task.endRequest && task.endRequest.status === "cancelled");
-// #end
-}
-
-// #doc:ctor
-function AuiPage(options) {
+    return !!(task.endRequest && task.endRequest.status === "cancelled");}function AuiPage(options) {
     options = options || {};
 
     // 连接适配器和运行时视图
@@ -131,12 +103,7 @@ function AuiPage(options) {
     invoke(this.adapter.ThreadList, "list", (threads) => {
         this.runtime.ThreadList?.init(threads);
     });
-}
-// #end
-
-// 触发生命周期事件；handler 抛错被吞掉，避免影响 sendMessage 主流程
-// #doc:events
-AuiPage.prototype._emit = function (event, payload) {
+}// 触发生命周期事件；handler 抛错被吞掉，避免影响 sendMessage 主流程AuiPage.prototype._emit = function (event, payload) {
     let handlers = this._events[event];
     if (!handlers) return;
     // 复制一份，防止 off() 在回调中修改原数组
@@ -159,22 +126,13 @@ AuiPage.prototype.off = function (event, handler) {
     let idx = list.indexOf(handler);
     if (idx >= 0) list.splice(idx, 1);
     return this;
-};
-// #end
-
-// 交给界面渲染，同时登记显示条目：取消时据此告诉界面涉及哪几条
-// #doc:render
-AuiPage.prototype._render = function (task, role, part) {
+};// 交给界面渲染，同时登记显示条目：取消时据此告诉界面涉及哪几条AuiPage.prototype._render = function (task, role, part) {
     const content = this.runtime.ChatContent;
     if (!content || typeof content.append !== "function") return;
 
     task.displayed.push({ index: task.displayed.length, role: role, part: part });
     return content.append(role, part);
-};
-// #end
-
-// #doc:send
-AuiPage.prototype.sendMessage = function (message) {
+};AuiPage.prototype.sendMessage = function (message) {
     let _this = this;
 
     return new Promise((resolve, reject) => {
@@ -252,11 +210,7 @@ AuiPage.prototype.sendMessage = function (message) {
         // 回显用户消息
         for (let i = 0; i < content.length; i++) {
             this._render(task, input.role, content[i]);
-        }
-// #end
-
-        // #doc:pump
-        const finishEnd = () => {
+        }const finishEnd = () => {
             const request = task.endRequest;
             if (task.ended || !request) return;
             this._finalize(request.status, true, null, request.by, task);
@@ -294,9 +248,7 @@ AuiPage.prototype.sendMessage = function (message) {
 
                     if (task.endRequest) return finishEnd();
                     if (task.ended) return;
-                    pump();
-        // #end
-                }, function (error) {
+                    pump();}, function (error) {
                     task.busy = false;
 
                     if (task.endRequest) return finishEnd();
@@ -324,9 +276,7 @@ AuiPage.prototype.sendMessage = function (message) {
  * @param {"user"|"tool"} by 发起方
  * @param {object} [task] 指定任务；工具侧传入自己所属的任务，避免打到下一轮
  * @returns {boolean} 当时是否有可结束的任务
- */
-// #doc:end
-AuiPage.prototype._requestEnd = function (status, by, task) {
+ */AuiPage.prototype._requestEnd = function (status, by, task) {
     task = task || this._currentTask;
     if (!task || task.ended) return false;
     if (task.endRequest) return true;
@@ -354,17 +304,12 @@ AuiPage.prototype._requestEnd = function (status, by, task) {
 
     this._finalize(status, true, null, by, task);
     return true;
-};
-// #end
-
-/**
+};/**
  * 主动结束当前任务：当作成功收尾——内容保留、入库标记 stopped、sendMessage 正常 resolve。
  * 与 cancel 的区别只在这份“怎么收下这一轮”的口径，不在谁点的。
  *
  * @returns {boolean} 当时是否有正在执行的任务
- */
-// #doc:stopcancel
-AuiPage.prototype.stop = function () {
+ */AuiPage.prototype.stop = function () {
     return this._requestEnd("stopped", "user");
 };
 
@@ -392,18 +337,13 @@ AuiPage.prototype._toolControl = function (task, call) {
         stop: function () { return _this._requestEnd("stopped", "tool", task); },
         cancel: function () { return _this._requestEnd("cancelled", "tool", task); }
     };
-};
-// #end
-
-/**
+};/**
  * 处理单个生成器分片。文本类分片按类型累积并通过 streamFun 流式追加，
  * 工具调用分片交给 _handleToolCall。
  *
  * @param {object} task 当前任务句柄
  * @param {{value: object, done: boolean}} chunk 生成器返回项
- */
-// #doc:chunk
-AuiPage.prototype._handleChunk = async function (task, chunk) {
+ */AuiPage.prototype._handleChunk = async function (task, chunk) {
     if (!task || task.ended || task.endRequest) return;
 
     const value = (chunk && chunk.value) || {};
@@ -434,17 +374,12 @@ AuiPage.prototype._handleChunk = async function (task, chunk) {
         task.preText += text;
         if (task.streamFun) callSafely(task.streamFun, value.text);
     }
-};
-// #end
-
-/**
+};/**
  * 工具调用分片：pending 时挂上视图并执行前端工具，success/error 时回填后端工具结果。
  *
  * @param {object} task 当前任务句柄
  * @param {object} call 工具调用分片
- */
-// #doc:toolpending
-AuiPage.prototype._handleToolCall = async function (task, call) {
+ */AuiPage.prototype._handleToolCall = async function (task, call) {
 
     // 工具开始调用（前端工具 + 后端工具）
     if (call.status === "pending") {
@@ -475,12 +410,7 @@ AuiPage.prototype._handleToolCall = async function (task, call) {
         // 工具执行期间被取消：结果丢弃；被 stop 则继续把这次调用的结果落地
         if (task.ended || isCancelled(task)) return;
 
-        const render = this.tools_render[call.name];
-// #end
-
-        // 需要视图交互获取结果
-        // #doc:toolrender
-        if (typeof render === "function" && updater) {
+        const render = this.tools_render[call.name];// 需要视图交互获取结果        if (typeof render === "function" && updater) {
             const pending = Promise.resolve(updater(Object.assign({}, call, {
                 result: result,
                 status: status,
@@ -545,11 +475,7 @@ AuiPage.prototype._handleToolCall = async function (task, call) {
                 status: status_ui,
                 result: result_ui
             }]);
-        }
-
-        // #end
-        // #doc:toolplain
-        // 没有可用的视图入口，就当作纯工具调用
+        }// 没有可用的视图入口，就当作纯工具调用
         else {
             if (updater) {
                 callSafely(updater, Object.assign({}, call, { result, status }));
@@ -574,13 +500,9 @@ AuiPage.prototype._handleToolCall = async function (task, call) {
             }]);
         }
 
-        return;
-        // #end
-    }
+        return;}
 
-    // 工具调用结束（后端工具）
-    // #doc:toolbackend
-    if (call.status === "success" || call.status === "error") {
+    // 工具调用结束（后端工具）    if (call.status === "success" || call.status === "error") {
         if (task.tool_calls[call.id]) {
             callSafely(task.tool_calls[call.id], call);
             delete task.tool_calls[call.id];
@@ -596,9 +518,7 @@ AuiPage.prototype._handleToolCall = async function (task, call) {
                 }]
             });
         }
-    }
-    // #end
-};
+    }};
 
 /**
  * 收尾 sendMessage 任务。统一处理：残留文本归并、入库、isExecuting 复位、
@@ -609,9 +529,7 @@ AuiPage.prototype._handleToolCall = async function (task, call) {
  * @param {Error|string} [err] status === "error" 时附带的错误对象
  * @param {"user"|"tool"} [by] stopped / cancelled 时的发起方
  * @param {object} [taskArg] 指定任务；兜底计时器传入，避免落到下一轮
- */
-// #doc:finishA
-AuiPage.prototype._finalize = async function (status, isHistory, err, by, taskArg) {
+ */AuiPage.prototype._finalize = async function (status, isHistory, err, by, taskArg) {
     let task = taskArg || this._currentTask;
     if (!task || task.ended) return;
     task.ended = true;
@@ -634,11 +552,7 @@ AuiPage.prototype._finalize = async function (status, isHistory, err, by, taskAr
     // 2. 让生成器停止继续产出（此时 next() 已 settle，可安全调用）
     if (typeof task.generator.return === "function") {
         callSafely(function () { return task.generator.return(); });
-    }
-
-// #end
-    // #doc:finishB
-    // 3. 入库；失败降级为 error，避免前端误以为消息已保存
+    }// 3. 入库；失败降级为 error，避免前端误以为消息已保存
     let failure = status === "error" ? err : null;
 
     if (isHistory && !failure) {
@@ -688,11 +602,7 @@ AuiPage.prototype._finalize = async function (status, isHistory, err, by, taskAr
     if (finalStatus === "error") task.reject(failure || new Error("任务执行失败"));
     else if (finalStatus === "cancelled") task.reject("已取消");
     else task.resolve();
-};
-    // #end
-
-// #doc:active
-AuiPage.prototype.activeThread = function (threadId, __noLoad__) {
+};AuiPage.prototype.activeThread = function (threadId, __noLoad__) {
     if (this.currentThreadId === threadId) return;
 
     // 已经有执行的，不允许切换
@@ -719,11 +629,7 @@ AuiPage.prototype.activeThread = function (threadId, __noLoad__) {
         });
         this.runtime.ChatContent?.init(plainMessages);
     }, [threadId]);
-};
-// #end
-
-// #doc:threads
-AuiPage.prototype.deleteThread = function (threadId) {
+};AuiPage.prototype.deleteThread = function (threadId) {
     invoke(this.adapter.ThreadList, "delete", () => {
         this.runtime.ThreadList?.delete(threadId);
 
@@ -743,15 +649,11 @@ AuiPage.prototype.unarchiveThread = function (threadId) {
     invoke(this.adapter.ThreadList, "unarchive", () => {
         this.runtime.ThreadList?.unarchive(threadId);
     }, [threadId]);
-};
-
-// #end
-// #doc:newthread
-AuiPage.prototype.newThread = function () {
+};AuiPage.prototype.newThread = function () {
     this.activeThread(void 0);
 };
 
-function initOption(setOption, defaultOption) {
+function initOption$1(setOption, defaultOption) {
     for (const key in setOption) {
         defaultOption[key] = setOption[key];
     }
@@ -761,24 +663,14 @@ function initOption(setOption, defaultOption) {
 
 let EmptyFunction = () => void 0;
 
-// #doc:ctor
 const DEFAUTL_OPTIONS$4 = {
     run: EmptyFunction,
     response: EmptyFunction,
-};
-
-// #end
-
-function ChatTransportAdapter(options) {
-    this.name="ChatTransportAdapter";
-
-    // #doc:merge
-    let value = initOption(options, { ...DEFAUTL_OPTIONS$4 });
+};function ChatTransportAdapter(options) {
+    this.name="ChatTransportAdapter";    let value = initOption$1(options, { ...DEFAUTL_OPTIONS$4 });
     for (let key in DEFAUTL_OPTIONS$4) {
         this[key] = value[key];
-    }
-    // #end
-}
+    }}
 
 const DEFAUTL_OPTIONS$3 = {
     load: EmptyFunction,
@@ -788,26 +680,22 @@ const DEFAUTL_OPTIONS$3 = {
 function MessageHistoryAdapter(options) {
     this.name="MessageHistoryAdapter";
 
-    let value = initOption(options, { ...DEFAUTL_OPTIONS$3 });
+    let value = initOption$1(options, { ...DEFAUTL_OPTIONS$3 });
     for (let key in DEFAUTL_OPTIONS$3) {
         this[key] = value[key];
     }
 }
 
-// #doc:methods
 const DEFAUTL_OPTIONS$2 = {
     list: EmptyFunction,
     new: EmptyFunction,
     archive: EmptyFunction,
     unarchive: EmptyFunction,
     delete: EmptyFunction
-};
-// #end
-
-function ThreadListAdapter(options) {
+};function ThreadListAdapter(options) {
     this.name="ThreadListAdapter";
 
-    let value = initOption(options, { ...DEFAUTL_OPTIONS$2 });
+    let value = initOption$1(options, { ...DEFAUTL_OPTIONS$2 });
     for (let key in DEFAUTL_OPTIONS$2) {
         this[key] = value[key];
     }
@@ -825,47 +713,24 @@ const DEFAUTL_OPTIONS$1 = {
 function ThreadListRuntime(options) {
     this.name="ThreadListRuntime";
     
-    let value = initOption(options, { ...DEFAUTL_OPTIONS$1 });
+    let value = initOption$1(options, { ...DEFAUTL_OPTIONS$1 });
     for (let key in DEFAUTL_OPTIONS$1) {
         this[key] = value[key];
     }
 }
 
-// #doc:ctor
 const DEFAUTL_OPTIONS = {
     init: EmptyFunction,
     append: EmptyFunction,
-};
-
-// #end
-
-function ChatContentRuntime(options) {
+};function ChatContentRuntime(options) {
     this.name="ChatContentRuntime";
 
-    let value = initOption(options, { ...DEFAUTL_OPTIONS });
+    let value = initOption$1(options, { ...DEFAUTL_OPTIONS });
     for (let key in DEFAUTL_OPTIONS) {
         this[key] = value[key];
     }
 }
 
-// #doc:shape
-function defineTool (options) {
-    return {
-        description: {
-            type: "function",
-            function: {
-                name: options.name,
-                description: options.description,
-                parameters: options.parameters
-            }
-        },
-        execute: options.execute,
-        render: options.render
-    };
-// #end
-}
-
-// #doc:ctor
 function MessageStream(send, end) {
     this.send = send || EmptyFunction;
     this.end = end || EmptyFunction;
@@ -873,9 +738,7 @@ function MessageStream(send, end) {
 
 // 页面消息（富片段）→ 模型线上消息（纯文本 + tool_calls / tool 结果）
 
-// 入参既可以是历史消息组数组，也可以是纯消息数组
-// #doc:flat
-function flatten(input) {
+// 入参既可以是历史消息组数组，也可以是纯消息数组function flatten(input) {
     const list = [];
     for (const item of input || []) {
         if (!item) continue;
@@ -883,10 +746,7 @@ function flatten(input) {
         else list.push(item);
     }
     return list;
-}
-// #end
-
-// 只拼接 text 片段；thinking / loading 与自定义片段不进模型上下文
+}// 只拼接 text 片段；thinking / loading 与自定义片段不进模型上下文
 function textOf(parts) {
     let text = "";
     for (const part of parts) {
@@ -920,10 +780,7 @@ function toModelMessages(input) {
 
     for (const message of messages) {
         const parts = Array.isArray(message.content) ? message.content : [];
-        const text = typeof message.content === "string" ? message.content : textOf(parts);
-
-        // #doc:calls
-        // 只保留已结束的工具调用，避免模型收到没有结果的 tool_call
+        const text = typeof message.content === "string" ? message.content : textOf(parts);        // 只保留已结束的工具调用，避免模型收到没有结果的 tool_call
         const calls = parts.filter(part => part
             && part.type === "tool-call"
             && typeof part.name === "string"
@@ -954,11 +811,26 @@ function toModelMessages(input) {
                 tool_name: call.name,
                 content: contentOf(payload)
             });
-        });
-        // #end
-    }
+        });}
 
     return result;
+}
+
+// #doc:shape
+function defineTool (options) {
+    return {
+        description: {
+            type: "function",
+            function: {
+                name: options.name,
+                description: options.description,
+                parameters: options.parameters
+            }
+        },
+        execute: options.execute,
+        render: options.render
+    };
+// #end
 }
 
 // 中文按「字级 bigram」切，英文/数字按单词切；构建期与浏览器共用同一套规则，保证索引与查询对得上。
@@ -2179,8 +2051,9 @@ function createThreads(container, hooks) {
     return { adapter: adapter, runtime: runtime, messageHistory: messageHistory, threads: threads };
 }
 
+/*! @auipage/agent v0.2.0 */
 // 极简 EventEmitter：on / off / emit，供 Response 复用
-class Emitter {
+let Emitter$2 = class Emitter {
   constructor() {
     this._events = Object.create(null);
   }
@@ -2199,10 +2072,7 @@ class Emitter {
     if (idx >= 0) list.splice(idx, 1);
     if (list.length === 0) delete this._events[event];
     return this;
-  }
-
-  // #doc:emit
-  emit(event, ...args) {
+  }  emit(event, ...args) {
     const list = this._events[event];
     if (!list || list.length === 0) return false;
     // 复制一份再触发，避免 off 回调过程中影响本次派发
@@ -2214,31 +2084,23 @@ class Emitter {
         console.error(e);
       }
     }
-    return true;
-  // #end
-  }
-}
+    return true;}
+};
 
 // Response：暴露 on/off 事件机制，承载 status / headers / 流式 data/end/error
 
-class Response extends Emitter {
+let Response$2 = class Response extends Emitter$2 {
   constructor() {
-    super();
-    // #doc:state
-    this.status = 0;
+    super();    this.status = 0;
     this.headers = {};
     this.ok = false;
     this._done = false; // 标记是否已经 end/error，防止重复触发
     this._sseMode = false; // SSE 模式：按 \n\n 分割事件，提取 data: 字段原始字符串
     this._sseBuffer = ''; // SSE 缓冲区，处理 chunk 边界
     this._cancel = null; // 由 createFetch 注入，用于中断底层请求
-    this._errorPending = null; // 消费者还没来得及注册时就发生的错误，注册后补发
-    // #end
-  }
+    this._errorPending = null; // 消费者还没来得及注册时就发生的错误，注册后补发}
 
-  // 注册监听；error 是一次性终态，注册时若已发生则补发
-  // #doc:replay
-  on(event, listener) {
+  // 注册监听；error 是一次性终态，注册时若已发生则补发  on(event, listener) {
     super.on(event, listener);
     if (event === 'error' && this._errorPending) {
       const err = this._errorPending;
@@ -2246,9 +2108,7 @@ class Response extends Emitter {
       // 异步补发，避免在注册栈里同步回调
       queueMicrotask(() => this.emit('error', err));
     }
-    return this;
-  // #end
-  }
+    return this;}
 
   // 主动取消请求，失败统一从 error 事件返回
   cancel() {
@@ -2268,9 +2128,7 @@ class Response extends Emitter {
   _push(type, payload) {
     if (this._done && type !== 'error') return;
 
-    // SSE 模式：缓冲 + 按 \n\n 分割，提取 data: 字段原始字符串
-    // #doc:sse
-    if (type === 'data' && this._sseMode) {
+    // SSE 模式：缓冲 + 按 \n\n 分割，提取 data: 字段原始字符串    if (type === 'data' && this._sseMode) {
       this._sseBuffer += payload;
 
       // 按 \n\n 分割出完整事件，最后一段可能不完整
@@ -2283,9 +2141,7 @@ class Response extends Emitter {
           this.emit('data', payload);
         }
       }
-      return;
-    // #end
-    }
+      return;}
 
     if (type === 'end') {
       // SSE 模式下，flush 缓冲区残留
@@ -2311,9 +2167,7 @@ class Response extends Emitter {
     this.emit(type, payload);
   }
 
-  // 从一个 SSE 事件块中提取 data: 字段内容（去掉前缀，多行用 \n 拼接）
-  // #doc:extract
-  _extractSSEData(raw) {
+  // 从一个 SSE 事件块中提取 data: 字段内容（去掉前缀，多行用 \n 拼接）  _extractSSEData(raw) {
     const dataLines = [];
     for (const line of raw.split('\n')) {
       if (line.startsWith('data:')) {
@@ -2321,21 +2175,17 @@ class Response extends Emitter {
       }
     }
     if (dataLines.length === 0) return null;
-    return dataLines.join('\n');
-  // #end
-  }
-}
+    return dataLines.join('\n');}
+};
 
 // fetch 工厂：注入 adapter，返回对外的 fetch 函数
 
 // 只有普通对象才自动 JSON 序列化，ArrayBufferView / Blob / FormData 等保持原样
-function isPlainBody(body) {
+function isPlainBody$2(body) {
   return Object.prototype.toString.call(body) === '[object Object]';
 }
 
-function createFetch(adapter) {
-  // #doc:factory
-  return function fetch(options) {
+function createFetch$2(adapter) {  return function fetch(options) {
     // 必须返回 Promise<response>，让调用方能 .then(res => res.on(...))
     return new Promise((resolve, reject) => {
       if (!options || !options.url) {
@@ -2344,11 +2194,11 @@ function createFetch(adapter) {
       }
 
       // 请求体是普通对象时自动序列化，避免 Node 端 req.write(object) 抛 TypeError
-      if (isPlainBody(options.body)) {
+      if (isPlainBody$2(options.body)) {
         options = Object.assign({}, options, { body: JSON.stringify(options.body) });
       }
 
-      const response = new Response();
+      const response = new Response$2();
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       let timer = null;
       let failed = false;
@@ -2357,18 +2207,12 @@ function createFetch(adapter) {
 
       // adapter 调用前先把 response 交出去，确保 .then(res => ...) 里能立刻 on(...) 注册监听
       // 用 queueMicrotask 推后一拍，避免同步 resolve 后用户立刻注册的监听错过首个 data
-      queueMicrotask(() => resolve(response));
-  // #end
-
-      const clearTimer = () => {
+      queueMicrotask(() => resolve(response));const clearTimer = () => {
         if (timer) {
           clearTimeout(timer);
           timer = null;
         }
-      };
-
-      // #doc:hooks
-      const hooks = {
+      };      const hooks = {
         onResponse(meta) {
           if (meta && typeof meta.status === 'number') {
             response.status = meta.status;
@@ -2407,11 +2251,7 @@ function createFetch(adapter) {
           response._push('error', err);
           reject(err);
         }
-      };
-      // #end
-
-      // #doc:abort
-      const abortWith = (err) => {
+      };const abortWith = (err) => {
         if (controller) controller.abort();
         hooks.onError(err);
       };
@@ -2446,15 +2286,13 @@ function createFetch(adapter) {
         return;
       }
       // adapter 允许返回 Promise，失败也要走同一条错误通道
-      if (ret && typeof ret.then === 'function') ret.then(null, hooks.onError);
-      // #end
-    });
+      if (ret && typeof ret.then === 'function') ret.then(null, hooks.onError);});
   };
 }
 
 // 浏览器环境适配器：基于原生 fetch + ReadableStream
 // adapter 协议：(options, { onData, onEnd, onError, onResponse }) => void
-function browserAdapter(options, { onData, onEnd, onError, onResponse }) {
+function browserAdapter$2(options, { onData, onEnd, onError, onResponse }) {
   const { url, method = 'GET', headers = {}, body, signal } = options;
 
   if (typeof fetch !== 'function') {
@@ -2475,10 +2313,7 @@ function browserAdapter(options, { onData, onEnd, onError, onResponse }) {
       if (!res.body) {
         onEnd();
         return;
-      }
-
-      // #doc:read
-      const reader = res.body.getReader();
+      }      const reader = res.body.getReader();
       const decoder = new TextDecoder('utf-8');
 
       // 循环读取流直到 done
@@ -2493,9 +2328,7 @@ function browserAdapter(options, { onData, onEnd, onError, onResponse }) {
               return;
             }
             // value 是 Uint8Array，解码为字符串
-            onData(decoder.decode(value, { stream: true }));
-      // #end
-          }
+            onData(decoder.decode(value, { stream: true }));}
         } catch (err) {
           onError(err);
         }
@@ -2508,16 +2341,11 @@ function browserAdapter(options, { onData, onEnd, onError, onResponse }) {
 // adapter 协议：(options, { onData, onEnd, onError, onResponse }) => void
 // 运行时不通过顶层 import 静态拉取 node 内置模块，而是 await import 按需加载，
 // 避免在浏览器 / bundler 解析阶段触发对 'http' / 'https' / 'url' 的静态分析。
-async function nodeAdapter(options, { onData, onEnd, onError, onResponse }) {
-  // #doc:lazy
-  const [{ default: http }, { default: https }, { URL }] = await Promise.all([
+async function nodeAdapter$2(options, { onData, onEnd, onError, onResponse }) {  const [{ default: http }, { default: https }, { URL }] = await Promise.all([
     import('http'),
     import('https'),
     import('url')
-  ]);
-  // #end
-
-  const { url, method = 'GET', headers = {}, body, signal } = options;
+  ]);const { url, method = 'GET', headers = {}, body, signal } = options;
 
   let parsed;
   try {
@@ -2536,10 +2364,7 @@ async function nodeAdapter(options, { onData, onEnd, onError, onResponse }) {
     port: parsed.port || (isHttps ? 443 : 80),
     path: parsed.pathname + parsed.search,
     headers
-  };
-
-  // #doc:req
-  const req = lib.request(reqOptions, (res) => {
+  };  const req = lib.request(reqOptions, (res) => {
     // 把 status / headers 同步给 Response（若上游关心）
     if (typeof onResponse === 'function') {
       onResponse({
@@ -2554,20 +2379,13 @@ async function nodeAdapter(options, { onData, onEnd, onError, onResponse }) {
     res.on('error', (err) => onError(err));
   });
 
-  req.on('error', (err) => onError(err));
-  // #end
-
-  // 取消 / 超时：直接中断底层请求，错误从 req 的 error 事件返回
-  // #doc:abort
-  if (signal) {
+  req.on('error', (err) => onError(err));// 取消 / 超时：直接中断底层请求，错误从 req 的 error 事件返回  if (signal) {
     if (signal.aborted) {
       onError(new Error('请求已取消'));
       return;
     }
     signal.addEventListener('abort', () => {
-      req.destroy(new Error('请求已取消'));
-  // #end
-    });
+      req.destroy(new Error('请求已取消'));});
   }
 
   if (body != null) {
@@ -2578,13 +2396,1066 @@ async function nodeAdapter(options, { onData, onEnd, onError, onResponse }) {
 
 // 入口：环境判断 + 选择 adapter，构造并导出 fetch
 
-// 浏览器存在 window / document；Node 不存在。SSR 环境需要 polyfill 时也能正确走 nodeAdapter
-// #doc:pick
-const isBrowser = typeof window !== 'undefined' && typeof window.document !== 'undefined';
+// 浏览器存在 window / document；Node 不存在。SSR 环境需要 polyfill 时也能正确走 nodeAdapterconst isBrowser$2 = typeof window !== 'undefined' && typeof window.document !== 'undefined';
 
-const adapter = isBrowser ? browserAdapter : nodeAdapter;
+const adapter$2 = isBrowser$2 ? browserAdapter$2 : nodeAdapter$2;
 
-const fetch$1 = createFetch(adapter);
+const fetch$1$2 = createFetch$2(adapter$2);
+
+// 字符串转 JSON，适配 LLM 返回的各种流式格式：
+// 单条 JSON（含 pretty-printed 的多行）、带 "data: " 前缀的 SSE、多条 SSE 事件、NDJSON
+function stripDataPrefix$1(text) {
+    return text.replace(/^data:\s*/, "");
+}
+
+function tryParse$1(text) {
+    try {
+        return { value: JSON.parse(text) };
+    } catch (e) {
+        return null;
+    }
+}
+
+function parseOne$1(text, origin) {
+    const parsed = tryParse$1(stripDataPrefix$1(text.trim()));
+    if (!parsed) throw new SyntaxError("模型返回无法解析：" + String(origin).slice(0, 120));
+    return parsed.value;
+}
+
+// 错误响应体（{"error":{...}}）直接抛出，交给调用方转成 reject
+function checkError$1(result) {
+    if (Array.isArray(result)) {
+        for (const item of result) {
+            if (item && item.error) throw item.error;
+        }
+        return result;
+    }
+    if (result && result.error) throw result.error;
+    return result;
+}
+
+function parseString$1 (value) {
+    let text = String(value == null ? "" : value).trim();
+
+    // 结束标记：可能单独出现，也可能紧跟在最后一条事件后面    text = text.replace(/data:\s*\[DONE\]$/, "").trim();
+    if (text === "" || text === "[DONE]") return [];// 单条：带 data: 前缀或裸 JSON
+    let single = tryParse$1(stripDataPrefix$1(text)) || tryParse$1(text);
+    if (single) return checkError$1(single.value);
+
+    // 多条 SSE 事件，以 "\n\ndata: " 分隔    const parts = text.split(/\r?\n\r?\ndata: /);
+    if (parts.length > 1) return checkError$1(parts.map(part => parseOne$1(part, text)));// NDJSON：逐行 JSON（跳过空行和 ":" 注释行）
+    const lines = text.split(/\r?\n/).filter(line => line.trim() && !line.trim().startsWith(":"));
+    if (lines.length > 1) return checkError$1(lines.map(line => parseOne$1(line, text)));
+
+    throw new SyntaxError("模型返回无法解析：" + text.slice(0, 120));
+}
+
+// 解析 LLM 返回的推理内容（reasoning / reasoning_content）
+// 将 <think>...</think> 形式的内容从 reasoning 字段中剥离出来
+function parseReasoning$1(reasoning, content) {
+    if (!/<\/think>/.test(reasoning)) return reasoning;
+
+    const parts = reasoning.split("</think>");
+    const thinkPart = parts[0].replace("<think>", "");
+    return {
+        reasoning: thinkPart,
+        content: parts[1] + (content || "")
+    };
+}
+
+const OPEN$1 = "<think>";
+const CLOSE$1 = "</think>";
+
+// 计算文本尾部与标签前缀的最长匹配长度
+// 用于标签可能被截断在 chunk 边界的情况（如收到 "</thi"）function partialTagLength$1(text, tag) {
+    const max = Math.min(tag.length - 1, text.length);
+    for (let len = max; len > 0; len--) {
+        if (text.endsWith(tag.slice(0, len))) return len;
+    }
+    return 0;}
+
+// 部分模型（如 MiniMax-M3）会把思考过程以 <think>...</think> 形式混在 content 中
+// 这里把它剥离出来：思考片段归 thinkback，其余归正文
+// 流式时标签可能分散在多个 chunk，依赖 state.inThink / state.thinkBuf 跨 chunk 记录状态
+// 返回 { thinking, content }
+function extractThink$1(content, state) {
+    const buf = (state.thinkBuf || "") + content;
+    state.thinkBuf = "";
+
+    // 正处于思考块内：寻找 </think>
+    if (state.inThink) {
+        const end = buf.indexOf(CLOSE$1);
+        if (end === -1) {
+            const hold = partialTagLength$1(buf, CLOSE$1);
+            state.thinkBuf = buf.slice(buf.length - hold);
+            return { thinking: buf.slice(0, buf.length - hold), content: "" };
+        }
+        state.inThink = false;
+        const rest = extractThink$1(buf.slice(end + CLOSE$1.length), state);
+        return { thinking: buf.slice(0, end) + rest.thinking, content: rest.content };
+    }
+
+    // 正常正文：寻找 <think>
+    const start = buf.indexOf(OPEN$1);
+    if (start === -1) {
+        const hold = partialTagLength$1(buf, OPEN$1);
+        state.thinkBuf = buf.slice(buf.length - hold);
+        return { thinking: "", content: buf.slice(0, buf.length - hold) };
+    }
+
+    const end = buf.indexOf(CLOSE$1, start);
+    if (end !== -1) {
+        const rest = extractThink$1(buf.slice(end + CLOSE$1.length), state);
+        return {
+            thinking: buf.slice(start + OPEN$1.length, end) + rest.thinking,
+            content: buf.slice(0, start) + rest.content
+        };
+    }
+
+    // 有 <think> 无 </think>：进入思考态
+    state.inThink = true;
+    const body = buf.slice(start + OPEN$1.length);
+    const hold = partialTagLength$1(body, CLOSE$1);
+    state.thinkBuf = body.slice(body.length - hold);
+    return { thinking: body.slice(0, body.length - hold), content: buf.slice(0, start) };
+}
+
+// 流结束时调用：冲刷 extractThink 留下的截断残留，按当前所处模式归属输出
+function flushThink$1(state) {
+    const buf = state.thinkBuf || "";
+    state.thinkBuf = "";
+    return state.inThink ? { thinking: buf, content: "" } : { thinking: "", content: buf };
+}
+
+// 新调用的槽位：保留原始字段形状，只保证 function.arguments 是字符串
+function normalizeCall$1(toolCall) {
+    const fn = toolCall.function || {};
+    return {
+        ...toolCall,
+        function: {
+            ...fn,
+            arguments: typeof fn.arguments === "string" ? fn.arguments : ""
+        }
+    };
+}
+
+// 续片：按 index 优先归并，否则追加到最后一个槽位function mergeToolCall$1(state, toolCall) {
+    if (!state._toolSlots) state._toolSlots = new Map();
+
+    const calls = state.tool_calls;
+    const index = typeof toolCall.index === "number" ? toolCall.index : null;
+    const hasId = typeof toolCall.id === "string" && toolCall.id !== "";
+
+    // 带 id 视为新调用；同 id 重复下发时复用已有槽位
+    if (hasId) {
+        const exist = calls.find(call => call.id === toolCall.id);
+        if (exist) {
+            appendArguments$1(exist, toolCall);
+            return;
+        }
+        const slot = normalizeCall$1(toolCall);
+        calls.push(slot);
+        if (index !== null) state._toolSlots.set(index, slot);
+        return;
+    }
+
+    let slot = index !== null ? state._toolSlots.get(index) : null;
+    if (!slot && calls.length) slot = calls[calls.length - 1];
+
+    // 首片就没有 id：建占位槽位，后续分片补齐参数
+    if (!slot) {
+        slot = normalizeCall$1(toolCall);
+        calls.push(slot);
+        if (index !== null) state._toolSlots.set(index, slot);
+        return;
+    }
+
+    appendArguments$1(slot, toolCall);}
+
+function appendArguments$1(slot, toolCall) {
+    const fn = toolCall.function || {};
+    if (fn.name && !slot.function.name) slot.function.name = fn.name;
+    if (typeof fn.arguments === "string") slot.function.arguments += fn.arguments;
+}
+
+// 处理单批 choices 数据：累加 content、拼装 tool_calls、回调 thinkback / logback
+function handleChoices$1(choices, { logback, thinkback }, state) {
+    if (!Array.isArray(choices)) return;
+
+    for (let i = 0; i < choices.length; i++) {
+        const delta = choices[i].delta;
+
+        // 推理内容（reasoning / reasoning_content 字段）
+        let reasoning = delta.reasoning || delta.reasoning_content;
+        if (reasoning) {
+            const parsed = parseReasoning$1(reasoning, delta.content);
+            if (typeof parsed === "object") {
+                reasoning = parsed.reasoning;
+                delta.content = parsed.content;
+            }
+            if (thinkback) thinkback(reasoning);
+        }
+
+        // 正文内容：剥离混在 content 中的 <think>...</think> 思考片段
+        if (delta.content) {
+            const extracted = extractThink$1(delta.content, state);
+            if (extracted.thinking && thinkback) thinkback(extracted.thinking);
+            if (extracted.content) {
+                if (logback) logback(extracted.content);
+                state.content += extracted.content;
+            }
+        }
+
+        // 工具调用分片
+        if (Array.isArray(delta.tool_calls)) {
+            for (const toolCall of delta.tool_calls) {
+                mergeToolCall$1(state, toolCall);
+            }
+        }
+    }
+}
+
+// 流结束时调用：把 <think> 标签截断残留冲刷到对应回调
+function flushThinkBuffer$1(state, { logback, thinkback }) {
+    const flushed = flushThink$1(state);
+    if (flushed.thinking && thinkback) thinkback(flushed.thinking);
+    if (flushed.content) {
+        if (logback) logback(flushed.content);
+        state.content += flushed.content;
+    }
+}
+
+// 统一把各种错误形态收敛成 Error，保证 Promise 一定 settle
+function toError$1(value, fallback) {
+    if (value instanceof Error) return value;
+    if (value && typeof value.message === "string") return new Error(value.message);
+    try {
+        return new Error(String(value));
+    } catch (e) {
+        return new Error(fallback || "模型请求失败");
+    }
+}
+
+// HTTP 错误：尽量带出响应体里的 error.message，方便定位
+function errorFromHttp$1(meta, body) {
+    const status = meta && meta.status;
+    let detail = "";
+
+    if (body) {
+        try {
+            const parsed = JSON.parse(body);
+            const raw = parsed && parsed.error;
+            detail = (raw && (raw.message || raw)) || "";
+        } catch (e) {
+            detail = String(body).slice(0, 200);
+        }
+        if (detail && typeof detail !== "string") detail = JSON.stringify(detail);
+    }
+
+    return new Error("模型服务返回 HTTP " + status + (detail ? "：" + detail : ""));
+}
+
+function completions$1(params, logback, thinkback) {
+    return new Promise((resolve, reject) => {        const state = { content: "", tool_calls: [] };
+        const callbacks = { logback, thinkback };
+
+        let buffer = "";
+        let httpError = null;
+        let streamError = null;
+        let settled = false;
+
+        const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            fn(value);
+        };
+        const fail = value => finish(reject, toError$1(value, "模型请求失败"));const body = {
+            model: this.model,
+            messages: params.messages,
+            tools: params.tools ? params.tools.map(tool => tool.description) : [],
+            stream: params.stream,
+        };
+        const temperature = params.temperature != null ? params.temperature : this.temperature;
+        const topP = params.topP != null ? params.topP : this.topP;
+        const maxTokens = params.maxTokens != null ? params.maxTokens : this.maxTokens;
+        if (temperature != null) body.temperature = temperature;
+        if (topP != null) body.top_p = topP;
+        if (maxTokens != null) body.max_tokens = maxTokens;fetch$1$2({
+            url: `${this.baseURL.replace(/\/+$/, "")}/chat/completions`,
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${this.apiKey}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+            timeout: params.timeout != null ? params.timeout : this.timeout,
+            signal: params.signal}).then(res => {
+
+            // 非 2xx：非流式等错误体读完再判，流式直接中断
+            res.on("http-error", meta => {
+                httpError = meta;
+                if (params.stream) fail(errorFromHttp$1(meta));
+            });
+
+            // 数据流            res.on("data", chunk => {
+                if (settled) return;
+                if (!params.stream) {
+                    buffer += chunk;
+                    return;
+                }
+                let parsed;
+                try {
+                    parsed = parseString$1(chunk.toString());
+                } catch (e) {
+                    streamError = e;
+                    fail(e);return;
+                }
+                try {
+                    const items = Array.isArray(parsed) ? parsed : [parsed];
+                    for (const item of items) handleChoices$1(item.choices, callbacks, state);
+                } catch (e) {
+                    fail(e);
+                }
+            });
+
+            // 结束
+            res.on("end", () => {
+                if (!params.stream) {
+                    if (httpError) {
+                        fail(errorFromHttp$1(httpError, buffer));
+                        return;
+                    }
+                    try {
+                        const parsed = parseString$1(buffer);
+                        const choices = parsed && parsed.choices;
+                        if (!choices || !choices[0] || !choices[0].message) {
+                            throw new Error("模型响应缺少 choices[0].message");
+                        }
+                        handleChoices$1([{ delta: choices[0].message }], callbacks, state);
+                    } catch (e) {
+                        fail(e);
+                        return;
+                    }
+                } else if (streamError) {
+                    fail(streamError);
+                    return;
+                } else if (httpError) {
+                    fail(errorFromHttp$1(httpError));
+                    return;
+                }
+
+                // 冲刷 <think> 标签截断残留
+                flushThinkBuffer$1(state, callbacks);
+                finish(resolve, { content: state.content, tool_calls: state.tool_calls });
+            });
+
+            res.on("error", err => fail(err));
+        }).catch(err => fail(err));
+
+    });
+}
+
+function Model$1(fields) {
+    this.model = fields.model;
+    this.apiKey = fields.apiKey;
+    this.baseURL = fields.baseURL;
+
+    // 可选请求参数：显式传入才写进请求体，保持旧行为不变
+    this.temperature = fields.temperature;
+    this.topP = fields.topP;
+    this.maxTokens = fields.maxTokens;
+    this.timeout = fields.timeout;}
+
+Model$1.prototype.completions = completions$1;
+
+/**
+ * 根据模型返回的 tool_calls，依次在 _this.tools 中查找匹配的工具并执行，
+ * 返回与 tool_calls 等长的结果数组（同步值/异步值都会被规范化）。
+ *
+ * @param {Object} _this Agent 实例
+ * @param {Array}  tool_calls 模型返回的工具调用列表
+ * @returns {Promise<Array>} 每个工具的执行结果，未匹配到的槽位会被填入错误说明字符串
+ */
+function callFuns(_this, tool_calls) {    const tasks = (tool_calls || []).map(call => {
+        const fn = (call && call.function) || {};
+        const tool = (_this.tools || []).find(
+            t => t.description.function.name === fn.name
+        );
+
+        if (!tool) {
+            return Promise.resolve("工具" + fn.name + "不存在");
+        }
+
+        if (typeof tool.execute !== "function") {
+            return Promise.resolve("工具" + fn.name + "缺少 execute");
+        }
+
+        let args;
+        try {
+            // 无参工具：arguments 为空字符串或缺失时按 {} 处理
+            args = typeof fn.arguments === "string" && fn.arguments.trim() ? JSON.parse(fn.arguments) : {};
+        } catch (e) {
+            return Promise.resolve("参数解析失败:" + e);
+        }
+
+        try {
+            // 工具内部报错（含同步抛错）也不要阻断对话，转成字符串继续往下走
+            return Promise.resolve(tool.execute(args)).catch(e => "运行出错:" + e);
+        } catch (e) {
+            return Promise.resolve("运行出错:" + e);}
+    });
+
+    return Promise.all(tasks);
+}
+
+/**
+ * 把一次工具调用的执行结果转成 tool 消息。
+ */
+function toToolMessage(call, value) {
+    return {
+        role: "tool",
+        tool_call_id: call.id,
+        tool_name: call.function.name,
+        content: typeof value === "string" ? value : (JSON.stringify(value) + "")
+    };
+}
+
+/**
+ * 把模型响应按 role 追加到 messages，返回是否还有工具调用需要下一轮处理。
+ */
+function appendAssistantMessage(messages, result) {
+    if (result.content) {
+        messages.push({ role: "assistant", content: result.content });
+    }
+    if (result.tool_calls && result.tool_calls.length > 0) {
+        messages.push({ role: "assistant", tool_calls: result.tool_calls });
+        return true;
+    }
+    return false;
+}
+
+/**
+ * 执行模型对话循环：
+ * 1. 调用模型获取响应
+ * 2. 若返回工具调用，依次执行工具并将结果追加到 messages，继续循环
+ * 3. 否则将最终内容 resolve 给调用方
+ */
+async function runConversation(_this, messages, logback, thinkback) {
+
+    // maxSteps 为 0 表示不限制    const maxSteps = _this.maxSteps > 0 ? _this.maxSteps : Infinity;
+
+    for (let step = 1; step <= maxSteps; step++) {
+
+        const result = await _this.model.completions({
+            messages,
+            tools: _this.tools,
+            stream: _this.stream,
+            signal: _this.signal || void 0,
+        }, logback, thinkback);
+
+        const hasToolCalls = appendAssistantMessage(messages, result);
+
+        if (!hasToolCalls) {
+            return result.content;
+        }
+
+        const toolResults = await callFuns(_this, result.tool_calls);
+
+        result.tool_calls.forEach((call, i) => {
+            messages.push(toToolMessage(call, toolResults[i]));
+        });}
+
+    throw new Error("工具调用步骤超过 maxSteps 上限：" + _this.maxSteps);
+}
+
+function initOption(setOption, defaultOption) {
+    for (const key in setOption) {
+        defaultOption[key] = setOption[key];
+    }
+
+    return defaultOption;
+}
+
+function CreateTool(ms) {
+    this.ms = ms;
+}
+
+/**
+ * 包装一个工具。
+ *
+ * @param {object} input description + 可选 execute（缺省即前端工具）
+ * @param {object} [options] { timeout } 前端工具等待页面回传的超时毫秒数，0 表示不限制
+ */
+CreateTool.prototype.create = function ({ description, execute }, options) {
+    let _this = this;
+    const timeout = options && options.timeout > 0 ? options.timeout : 0;
+
+    return {
+        description,
+        execute: async function (args) {
+            let toolInfo = {
+                type: "tool-call",
+                status: "pending",
+                id: Date.now().toString() + "_" + Math.random().toString(36).substring(2).toUpperCase(),
+                name: description.function.name,
+                caller: execute ? "backend" : "frontend",
+                args
+            };
+
+            // 后端工具调用            if (execute) {
+                _this.ms.send(toolInfo); // 开始调用工具
+
+                let result, status;
+                try {
+                    result = await execute(args);
+                    status = "success"; // 调用成功
+                } catch (error) {
+                    result = error;
+                    status = "error"; // 调用失败
+                }
+
+                _this.ms.send(initOption({ // 结束调用工具
+                    status,
+                    result
+                }, toolInfo));
+
+                // 失败继续抛出，由 callFuns 统一转成给模型的错误文本
+                if (status === "error") throw result;
+
+                return result;}
+
+            // 前端工具调用
+            let settle = null;
+            let timer = null;
+
+            const done = () => {
+                if (timer) { clearTimeout(timer); timer = null; }
+                delete globalThis[toolInfo.id];
+            };
+
+            // 先建好 Promise 再推事件，避免页面同步回传时 _resolve 还不存在
+            const waiting = new Promise((resolve, reject) => {
+                settle = { resolve, reject };
+            });
+
+            globalThis[toolInfo.id] = function (result, status) {
+                if (!settle) return;
+                const current = settle;
+                settle = null;
+                done();
+                if (status === "error") current.reject(result);
+                else current.resolve(result);
+            };
+
+            if (timeout > 0) {
+                timer = setTimeout(() => {
+                    if (!settle) return;
+                    const current = settle;
+                    settle = null;
+                    done();
+                    current.reject(new Error("前端工具调用超时：" + description.function.name));
+                }, timeout);
+            }
+
+            try {
+                _this.ms.send(toolInfo); // 开始调用工具
+            } catch (error) {
+                settle = null;
+                done();
+                throw error;
+            }
+
+            return waiting;
+        }
+    };
+};
+
+function Agent(option) {
+    option = option || {};    this.model = new Model$1(option.model);
+    this.tools = option.tools || [];
+    this.systemPrompt = option.systemPrompt || "";
+    this.stream = option.stream || false;
+
+    // 工具调用循环上限，0 表示不限制
+    this.maxSteps = option.maxSteps > 0 ? option.maxSteps : 0;
+
+    // 取消信号，透传给每次模型请求
+    this.signal = option.signal || null;}
+
+Agent.prototype.generate = function (messages, logback, thinkback) {
+    if (!Array.isArray(messages)) messages = [];
+
+    // 注入 system 提示词；首条已是同内容时跳过，避免复用同一数组时累积（原地修改，保持契约）    if (this.systemPrompt) {
+        let first = messages[0];
+        if (!first || first.role !== "system" || first.content !== this.systemPrompt) {
+            messages.unshift({
+                role: "system",
+                content: this.systemPrompt
+            });
+        }
+    }return runConversation(this, messages, logback, thinkback);
+};
+
+// ChatTransportAdapter 的真实实现：
+// run() 把 Agent 的流（logback / thinkback / CreateTool 事件）转成 AuiPage 认的 generator；
+// response() 把页面工具的返回值回传给 CreateTool 等待中的 Promise（globalThis[toolId]）。
+
+const SYSTEM_PROMPT = [
+    "你是 auipage 文档站的助手，只回答与这套框架、这份文档相关的问题。",
+    "回答用中文，简洁、具体，能引用篇目时用「第 N 篇」的写法。",
+    "需要文档内容时调用工具，不要凭印象编造篇目或代码。",
+    "如果你其实是演示模型，不要假装能联网或能执行命令。"
+].join("\n");
+
+function createTransport(options) {
+    const getProvider = options.getProvider;
+
+    const adapter = new ChatTransportAdapter({
+        run: function (request) {
+            const provider = getProvider();
+            if (!provider) throw new Error("还没有可用的模型配置");
+
+            const context = (request && request.context) || {};
+            const messages = (request && request.messages) || [];
+            const signal = context.signal;
+
+            // 队列通道：Agent 的回调与工具事件都往这里写，generator 逐条取给 AuiPage
+            const queue = [];
+            let wake = null;
+            let finished = false;
+            let failure = null;
+
+            const notify = function () {
+                const resume = wake;
+                wake = null;
+                if (resume) resume();
+            };
+            const push = function (value) {
+                queue.push(value);
+                notify();
+            };
+
+            const stream = new MessageStream(
+                function (info) { push(Object.assign({ type: "tool-call" }, info)); },
+                function () { /* 这里没有 SSE 结束语义，留给 generator 收尾 */ }
+            );
+            const bridge = new CreateTool(stream);
+
+            // 前端工具只给 description，真正执行在 AuiPage；带 scope=adapter 的工具在适配器侧执行
+            const baseTools = options.tools || [];
+            const demoOnly = provider.protocol === "demo" ? (options.demoTools || []) : [];
+            const registry = provider.tools === false ? [] : baseTools.concat(demoOnly);
+            const tools = registry.map(function (tool) {
+                if (tool.scope === "adapter" && typeof tool.execute === "function") {
+                    return bridge.create({ description: tool.description, execute: tool.execute });
+                }
+                return bridge.create({ description: tool.description });
+            });
+
+            const agent = new Agent({
+                model: provider.model,
+                tools: tools,
+                systemPrompt: SYSTEM_PROMPT,
+                stream: provider.stream !== false,
+                maxSteps: Number(provider.maxSteps) > 0 ? Number(provider.maxSteps) : 3,
+                signal: signal
+            });
+            // Agent 内部会 new Model(option.model)，这里换成工厂产物（真实 Model 或演示 Model）
+            agent.model = options.createModel(provider);
+
+            const input = toModelMessages([].concat(context.history || [], messages));
+
+            push({ type: "loading", text: "" });
+
+            agent.generate(
+                input,
+                function (text) { push({ type: "text", text: text }); },
+                function (text) { push({ type: "thinking", text: text }); }
+            ).then(function () {
+                finished = true;
+                notify();
+            }, function (error) {
+                failure = error;
+                finished = true;
+                notify();
+            });
+
+            return (async function* () {
+                while (true) {
+                    if (queue.length) {
+                        yield queue.shift();
+                        continue;
+                    }
+                    if (finished) {
+                        if (failure) throw failure;
+                        return;
+                    }
+                    await new Promise(function (resolve) { wake = resolve; });
+                }
+            })();
+        },
+
+        response: function (type, payload) {
+            if (type !== "tool-result" || !payload) return;
+            const waiter = globalThis[payload.id];
+            if (typeof waiter !== "function") return;
+            waiter(payload.result, payload.status);
+        }
+    });
+
+    return adapter;
+}
+
+/*! @auipage/fetch v0.2.0 */
+// 极简 EventEmitter：on / off / emit，供 Response 复用
+let Emitter$1 = class Emitter {
+  constructor() {
+    this._events = Object.create(null);
+  }
+
+  on(event, listener) {
+    if (typeof listener !== 'function') return this;
+    const list = this._events[event] || (this._events[event] = []);
+    list.push(listener);
+    return this;
+  }
+
+  off(event, listener) {
+    const list = this._events[event];
+    if (!list) return this;
+    const idx = list.indexOf(listener);
+    if (idx >= 0) list.splice(idx, 1);
+    if (list.length === 0) delete this._events[event];
+    return this;
+  }  emit(event, ...args) {
+    const list = this._events[event];
+    if (!list || list.length === 0) return false;
+    // 复制一份再触发，避免 off 回调过程中影响本次派发
+    for (const fn of list.slice()) {
+      try {
+        fn.apply(null, args);
+      } catch (e) {
+        // 单个监听器异常不影响其它监听器，也不再冒泡成进程级异常
+        console.error(e);
+      }
+    }
+    return true;}
+};
+
+// Response：暴露 on/off 事件机制，承载 status / headers / 流式 data/end/error
+
+let Response$1 = class Response extends Emitter$1 {
+  constructor() {
+    super();    this.status = 0;
+    this.headers = {};
+    this.ok = false;
+    this._done = false; // 标记是否已经 end/error，防止重复触发
+    this._sseMode = false; // SSE 模式：按 \n\n 分割事件，提取 data: 字段原始字符串
+    this._sseBuffer = ''; // SSE 缓冲区，处理 chunk 边界
+    this._cancel = null; // 由 createFetch 注入，用于中断底层请求
+    this._errorPending = null; // 消费者还没来得及注册时就发生的错误，注册后补发}
+
+  // 注册监听；error 是一次性终态，注册时若已发生则补发  on(event, listener) {
+    super.on(event, listener);
+    if (event === 'error' && this._errorPending) {
+      const err = this._errorPending;
+      this._errorPending = null;
+      // 异步补发，避免在注册栈里同步回调
+      queueMicrotask(() => this.emit('error', err));
+    }
+    return this;}
+
+  // 主动取消请求，失败统一从 error 事件返回
+  cancel() {
+    if (this._cancel) this._cancel();
+    return this;
+  }
+
+  // 统一读取响应头：浏览器是 Headers 对象，Node 是普通对象
+  header(name) {
+    const headers = this.headers;
+    if (!headers) return undefined;
+    if (typeof headers.get === 'function') return headers.get(name) ?? undefined;
+    return headers[name];
+  }
+
+  // 提供一个统一入口让 adapter 推数据，屏蔽 Emitter 的细节
+  _push(type, payload) {
+    if (this._done && type !== 'error') return;
+
+    // SSE 模式：缓冲 + 按 \n\n 分割，提取 data: 字段原始字符串    if (type === 'data' && this._sseMode) {
+      this._sseBuffer += payload;
+
+      // 按 \n\n 分割出完整事件，最后一段可能不完整
+      const parts = this._sseBuffer.split(/\r{0,1}\n\r{0,1}\n/);
+      this._sseBuffer = parts.pop();
+
+      for (const part of parts) {
+        const payload = this._extractSSEData(part);
+        if (payload !== null) {
+          this.emit('data', payload);
+        }
+      }
+      return;}
+
+    if (type === 'end') {
+      // SSE 模式下，flush 缓冲区残留
+      if (this._sseMode && this._sseBuffer.trim()) {
+        const payload = this._extractSSEData(this._sseBuffer);
+        if (payload !== null) {
+          this.emit('data', payload);
+        }
+        this._sseBuffer = '';
+      }
+      this._done = true;
+    }
+    if (type === 'error') {
+      this._done = true;
+      const listeners = this._events && this._events['error'];
+      if (!listeners || listeners.length === 0) {
+        // 消费者还没注册监听，先缓存，注册时补发
+        this._errorPending = payload;
+        return;
+      }
+    }
+
+    this.emit(type, payload);
+  }
+
+  // 从一个 SSE 事件块中提取 data: 字段内容（去掉前缀，多行用 \n 拼接）  _extractSSEData(raw) {
+    const dataLines = [];
+    for (const line of raw.split('\n')) {
+      if (line.startsWith('data:')) {
+        dataLines.push(line.replace(/^data:\s*/, '').replace(/\r$/, ''));
+      }
+    }
+    if (dataLines.length === 0) return null;
+    return dataLines.join('\n');}
+};
+
+// fetch 工厂：注入 adapter，返回对外的 fetch 函数
+
+// 只有普通对象才自动 JSON 序列化，ArrayBufferView / Blob / FormData 等保持原样
+function isPlainBody$1(body) {
+  return Object.prototype.toString.call(body) === '[object Object]';
+}
+
+function createFetch$1(adapter) {  return function fetch(options) {
+    // 必须返回 Promise<response>，让调用方能 .then(res => res.on(...))
+    return new Promise((resolve, reject) => {
+      if (!options || !options.url) {
+        reject(new Error('fetch: options.url is required'));
+        return;
+      }
+
+      // 请求体是普通对象时自动序列化，避免 Node 端 req.write(object) 抛 TypeError
+      if (isPlainBody$1(options.body)) {
+        options = Object.assign({}, options, { body: JSON.stringify(options.body) });
+      }
+
+      const response = new Response$1();
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      let timer = null;
+      let failed = false;
+
+      response._cancel = () => { if (controller) controller.abort(); };
+
+      // adapter 调用前先把 response 交出去，确保 .then(res => ...) 里能立刻 on(...) 注册监听
+      // 用 queueMicrotask 推后一拍，避免同步 resolve 后用户立刻注册的监听错过首个 data
+      queueMicrotask(() => resolve(response));const clearTimer = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };      const hooks = {
+        onResponse(meta) {
+          if (meta && typeof meta.status === 'number') {
+            response.status = meta.status;
+            response.ok = meta.status >= 200 && meta.status < 300;
+          }
+          if (meta && meta.headers) {
+            response.headers = meta.headers;
+
+            // 自动检测 SSE：浏览器 Headers 对象用 get()，Node 的 plain object 用 []
+            const contentType =
+              (typeof meta.headers.get === 'function' && meta.headers.get('content-type')) ||
+              meta.headers['content-type'] ||
+              '';
+            if (contentType.includes('text/event-stream')) {
+              response._sseMode = true;
+            }
+          }
+
+          // 非 2xx 单独通知：不占用 error 事件、不锁 _done，错误体照常投递
+          if (response.status >= 400) {
+            response.emit('http-error', { status: response.status, headers: response.headers });
+          }
+        },
+        onData(chunk) {
+          response._push('data', chunk);
+        },
+        onEnd() {
+          clearTimer();
+          response._push('end');
+        },
+        onError(err) {
+          if (failed) return;
+          failed = true;
+          clearTimer();
+          // 错误同时通过 error 事件 和 catch 暴露，避免遗漏
+          response._push('error', err);
+          reject(err);
+        }
+      };const abortWith = (err) => {
+        if (controller) controller.abort();
+        hooks.onError(err);
+      };
+
+      // 超时：到点先中断底层请求，再走统一错误通道
+      if (options.timeout > 0) {
+        timer = setTimeout(() => {
+          timer = null;
+          abortWith(new Error('fetch: 请求超时（' + options.timeout + 'ms）'));
+        }, options.timeout);
+      }
+
+      // 外部 signal
+      if (options.signal) {
+        if (options.signal.aborted) {
+          abortWith(new Error('fetch: 请求已取消'));
+          return;
+        }
+        options.signal.addEventListener('abort', () => {
+          abortWith(new Error('fetch: 请求已取消'));
+        });
+      }
+
+      // 把内部 controller 的 signal 交给 adapter，adapter 可据此中断底层请求
+      const requestOptions = controller ? Object.assign({}, options, { signal: controller.signal }) : options;
+
+      let ret;
+      try {
+        ret = adapter(requestOptions, hooks);
+      } catch (err) {
+        hooks.onError(err);
+        return;
+      }
+      // adapter 允许返回 Promise，失败也要走同一条错误通道
+      if (ret && typeof ret.then === 'function') ret.then(null, hooks.onError);});
+  };
+}
+
+// 浏览器环境适配器：基于原生 fetch + ReadableStream
+// adapter 协议：(options, { onData, onEnd, onError, onResponse }) => void
+function browserAdapter$1(options, { onData, onEnd, onError, onResponse }) {
+  const { url, method = 'GET', headers = {}, body, signal } = options;
+
+  if (typeof fetch !== 'function') {
+    onError(new Error('Global fetch is not available in this environment'));
+    return;
+  }
+
+  fetch(url, { method, headers, body, signal })
+    .then(async (res) => {
+      if (typeof onResponse === 'function') {
+        onResponse({
+          status: res.status || 0,
+          headers: res.headers || {}
+        });
+      }
+
+      // 没有 body（例如 204）直接结束
+      if (!res.body) {
+        onEnd();
+        return;
+      }      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+
+      // 循环读取流直到 done
+      // 用 async IIFE 形式启动，错误统一走 onError
+      (async () => {
+        try {
+          // eslint-disable-next-line no-constant-condition
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) {
+              onEnd();
+              return;
+            }
+            // value 是 Uint8Array，解码为字符串
+            onData(decoder.decode(value, { stream: true }));}
+        } catch (err) {
+          onError(err);
+        }
+      })();
+    })
+    .catch((err) => onError(err));
+}
+
+// Node 环境适配器：基于 http / https，天然流式输出
+// adapter 协议：(options, { onData, onEnd, onError, onResponse }) => void
+// 运行时不通过顶层 import 静态拉取 node 内置模块，而是 await import 按需加载，
+// 避免在浏览器 / bundler 解析阶段触发对 'http' / 'https' / 'url' 的静态分析。
+async function nodeAdapter$1(options, { onData, onEnd, onError, onResponse }) {  const [{ default: http }, { default: https }, { URL }] = await Promise.all([
+    import('http'),
+    import('https'),
+    import('url')
+  ]);const { url, method = 'GET', headers = {}, body, signal } = options;
+
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch (e) {
+    onError(e);
+    return;
+  }
+
+  const isHttps = parsed.protocol === 'https:';
+  const lib = isHttps ? https : http;
+
+  const reqOptions = {
+    method,
+    hostname: parsed.hostname,
+    port: parsed.port || (isHttps ? 443 : 80),
+    path: parsed.pathname + parsed.search,
+    headers
+  };  const req = lib.request(reqOptions, (res) => {
+    // 把 status / headers 同步给 Response（若上游关心）
+    if (typeof onResponse === 'function') {
+      onResponse({
+        status: res.statusCode || 0,
+        headers: res.headers || {}
+      });
+    }
+
+    res.setEncoding('utf8');
+    res.on('data', (chunk) => onData(chunk));
+    res.on('end', () => onEnd());
+    res.on('error', (err) => onError(err));
+  });
+
+  req.on('error', (err) => onError(err));// 取消 / 超时：直接中断底层请求，错误从 req 的 error 事件返回  if (signal) {
+    if (signal.aborted) {
+      onError(new Error('请求已取消'));
+      return;
+    }
+    signal.addEventListener('abort', () => {
+      req.destroy(new Error('请求已取消'));});
+  }
+
+  if (body != null) {
+    req.write(body);
+  }
+  req.end();
+}
+
+// 入口：环境判断 + 选择 adapter，构造并导出 fetch
+
+// 浏览器存在 window / document；Node 不存在。SSR 环境需要 polyfill 时也能正确走 nodeAdapterconst isBrowser$1 = typeof window !== 'undefined' && typeof window.document !== 'undefined';
+
+const adapter$1 = isBrowser$1 ? browserAdapter$1 : nodeAdapter$1;
+
+const fetch$1$1 = createFetch$1(adapter$1);
 
 // 字符串转 JSON，适配 LLM 返回的各种流式格式：
 // 单条 JSON（含 pretty-printed 的多行）、带 "data: " 前缀的 SSE、多条 SSE 事件、NDJSON
@@ -2892,7 +3763,7 @@ function completions(params, logback, thinkback) {
         if (maxTokens != null) body.max_tokens = maxTokens;
         // #end
 
-        fetch$1({
+        fetch$1$1({
             url: `${this.baseURL.replace(/\/+$/, "")}/chat/completions`,
             method: "POST",
             headers: {
@@ -2988,359 +3859,6 @@ function Model(fields) {
 }
 
 Model.prototype.completions = completions;
-
-/**
- * 根据模型返回的 tool_calls，依次在 _this.tools 中查找匹配的工具并执行，
- * 返回与 tool_calls 等长的结果数组（同步值/异步值都会被规范化）。
- *
- * @param {Object} _this Agent 实例
- * @param {Array}  tool_calls 模型返回的工具调用列表
- * @returns {Promise<Array>} 每个工具的执行结果，未匹配到的槽位会被填入错误说明字符串
- */
-function callFuns(_this, tool_calls) {
-
-    // #doc:map
-    const tasks = (tool_calls || []).map(call => {
-        const fn = (call && call.function) || {};
-        const tool = (_this.tools || []).find(
-            t => t.description.function.name === fn.name
-        );
-
-        if (!tool) {
-            return Promise.resolve("工具" + fn.name + "不存在");
-        }
-
-        if (typeof tool.execute !== "function") {
-            return Promise.resolve("工具" + fn.name + "缺少 execute");
-        }
-
-        let args;
-        try {
-            // 无参工具：arguments 为空字符串或缺失时按 {} 处理
-            args = typeof fn.arguments === "string" && fn.arguments.trim() ? JSON.parse(fn.arguments) : {};
-        } catch (e) {
-            return Promise.resolve("参数解析失败:" + e);
-        }
-
-        try {
-            // 工具内部报错（含同步抛错）也不要阻断对话，转成字符串继续往下走
-            return Promise.resolve(tool.execute(args)).catch(e => "运行出错:" + e);
-        } catch (e) {
-            return Promise.resolve("运行出错:" + e);
-    // #end
-        }
-    });
-
-    return Promise.all(tasks);
-}
-
-/**
- * 把一次工具调用的执行结果转成 tool 消息。
- */
-function toToolMessage(call, value) {
-    return {
-        role: "tool",
-        tool_call_id: call.id,
-        tool_name: call.function.name,
-        content: typeof value === "string" ? value : (JSON.stringify(value) + "")
-    };
-}
-
-/**
- * 把模型响应按 role 追加到 messages，返回是否还有工具调用需要下一轮处理。
- */
-function appendAssistantMessage(messages, result) {
-    if (result.content) {
-        messages.push({ role: "assistant", content: result.content });
-    }
-    if (result.tool_calls && result.tool_calls.length > 0) {
-        messages.push({ role: "assistant", tool_calls: result.tool_calls });
-        return true;
-    }
-    return false;
-}
-
-/**
- * 执行模型对话循环：
- * 1. 调用模型获取响应
- * 2. 若返回工具调用，依次执行工具并将结果追加到 messages，继续循环
- * 3. 否则将最终内容 resolve 给调用方
- */
-async function runConversation(_this, messages, logback, thinkback) {
-
-    // maxSteps 为 0 表示不限制
-    // #doc:loop
-    const maxSteps = _this.maxSteps > 0 ? _this.maxSteps : Infinity;
-
-    for (let step = 1; step <= maxSteps; step++) {
-
-        const result = await _this.model.completions({
-            messages,
-            tools: _this.tools,
-            stream: _this.stream,
-            signal: _this.signal || void 0,
-        }, logback, thinkback);
-
-        const hasToolCalls = appendAssistantMessage(messages, result);
-
-        if (!hasToolCalls) {
-            return result.content;
-        }
-
-        const toolResults = await callFuns(_this, result.tool_calls);
-
-        result.tool_calls.forEach((call, i) => {
-            messages.push(toToolMessage(call, toolResults[i]));
-        });
-        // #end
-    }
-
-    throw new Error("工具调用步骤超过 maxSteps 上限：" + _this.maxSteps);
-}
-
-function CreateTool(ms) {
-    this.ms = ms;
-}
-
-/**
- * 包装一个工具。
- *
- * @param {object} input description + 可选 execute（缺省即前端工具）
- * @param {object} [options] { timeout } 前端工具等待页面回传的超时毫秒数，0 表示不限制
- */
-CreateTool.prototype.create = function ({ description, execute }, options) {
-    let _this = this;
-    const timeout = options && options.timeout > 0 ? options.timeout : 0;
-
-    return {
-        description,
-        execute: async function (args) {
-            let toolInfo = {
-                type: "tool-call",
-                status: "pending",
-                id: Date.now().toString() + "_" + Math.random().toString(36).substring(2).toUpperCase(),
-                name: description.function.name,
-                caller: execute ? "backend" : "frontend",
-                args
-            };
-
-            // 后端工具调用
-            // #doc:backend
-            if (execute) {
-                _this.ms.send(toolInfo); // 开始调用工具
-
-                let result, status;
-                try {
-                    result = await execute(args);
-                    status = "success"; // 调用成功
-                } catch (error) {
-                    result = error;
-                    status = "error"; // 调用失败
-                }
-
-                _this.ms.send(initOption({ // 结束调用工具
-                    status,
-                    result
-                }, toolInfo));
-
-                // 失败继续抛出，由 callFuns 统一转成给模型的错误文本
-                if (status === "error") throw result;
-
-                return result;
-            // #end
-            }
-
-            // 前端工具调用
-            let settle = null;
-            let timer = null;
-
-            const done = () => {
-                if (timer) { clearTimeout(timer); timer = null; }
-                delete globalThis[toolInfo.id];
-            };
-
-            // 先建好 Promise 再推事件，避免页面同步回传时 _resolve 还不存在
-            const waiting = new Promise((resolve, reject) => {
-                settle = { resolve, reject };
-            });
-
-            globalThis[toolInfo.id] = function (result, status) {
-                if (!settle) return;
-                const current = settle;
-                settle = null;
-                done();
-                if (status === "error") current.reject(result);
-                else current.resolve(result);
-            };
-
-            if (timeout > 0) {
-                timer = setTimeout(() => {
-                    if (!settle) return;
-                    const current = settle;
-                    settle = null;
-                    done();
-                    current.reject(new Error("前端工具调用超时：" + description.function.name));
-                }, timeout);
-            }
-
-            try {
-                _this.ms.send(toolInfo); // 开始调用工具
-            } catch (error) {
-                settle = null;
-                done();
-                throw error;
-            }
-
-            return waiting;
-        }
-    };
-};
-
-function Agent(option) {
-    option = option || {};
-
-    // #doc:ctor
-    this.model = new Model(option.model);
-    this.tools = option.tools || [];
-    this.systemPrompt = option.systemPrompt || "";
-    this.stream = option.stream || false;
-
-    // 工具调用循环上限，0 表示不限制
-    this.maxSteps = option.maxSteps > 0 ? option.maxSteps : 0;
-
-    // 取消信号，透传给每次模型请求
-    this.signal = option.signal || null;
-    // #end
-}
-
-Agent.prototype.generate = function (messages, logback, thinkback) {
-    if (!Array.isArray(messages)) messages = [];
-
-    // 注入 system 提示词；首条已是同内容时跳过，避免复用同一数组时累积（原地修改，保持契约）
-    // #doc:system
-    if (this.systemPrompt) {
-        let first = messages[0];
-        if (!first || first.role !== "system" || first.content !== this.systemPrompt) {
-            messages.unshift({
-                role: "system",
-                content: this.systemPrompt
-            });
-        }
-    }
-    // #end
-
-    return runConversation(this, messages, logback, thinkback);
-};
-
-// ChatTransportAdapter 的真实实现：
-// run() 把 Agent 的流（logback / thinkback / CreateTool 事件）转成 AuiPage 认的 generator；
-// response() 把页面工具的返回值回传给 CreateTool 等待中的 Promise（globalThis[toolId]）。
-
-const SYSTEM_PROMPT = [
-    "你是 auipage 文档站的助手，只回答与这套框架、这份文档相关的问题。",
-    "回答用中文，简洁、具体，能引用篇目时用「第 N 篇」的写法。",
-    "需要文档内容时调用工具，不要凭印象编造篇目或代码。",
-    "如果你其实是演示模型，不要假装能联网或能执行命令。"
-].join("\n");
-
-function createTransport(options) {
-    const getProvider = options.getProvider;
-
-    const adapter = new ChatTransportAdapter({
-        run: function (request) {
-            const provider = getProvider();
-            if (!provider) throw new Error("还没有可用的模型配置");
-
-            const context = (request && request.context) || {};
-            const messages = (request && request.messages) || [];
-            const signal = context.signal;
-
-            // 队列通道：Agent 的回调与工具事件都往这里写，generator 逐条取给 AuiPage
-            const queue = [];
-            let wake = null;
-            let finished = false;
-            let failure = null;
-
-            const notify = function () {
-                const resume = wake;
-                wake = null;
-                if (resume) resume();
-            };
-            const push = function (value) {
-                queue.push(value);
-                notify();
-            };
-
-            const stream = new MessageStream(
-                function (info) { push(Object.assign({ type: "tool-call" }, info)); },
-                function () { /* 这里没有 SSE 结束语义，留给 generator 收尾 */ }
-            );
-            const bridge = new CreateTool(stream);
-
-            // 前端工具只给 description，真正执行在 AuiPage；带 scope=adapter 的工具在适配器侧执行
-            const baseTools = options.tools || [];
-            const demoOnly = provider.protocol === "demo" ? (options.demoTools || []) : [];
-            const registry = provider.tools === false ? [] : baseTools.concat(demoOnly);
-            const tools = registry.map(function (tool) {
-                if (tool.scope === "adapter" && typeof tool.execute === "function") {
-                    return bridge.create({ description: tool.description, execute: tool.execute });
-                }
-                return bridge.create({ description: tool.description });
-            });
-
-            const agent = new Agent({
-                model: provider.model,
-                tools: tools,
-                systemPrompt: SYSTEM_PROMPT,
-                stream: provider.stream !== false,
-                maxSteps: Number(provider.maxSteps) > 0 ? Number(provider.maxSteps) : 3,
-                signal: signal
-            });
-            // Agent 内部会 new Model(option.model)，这里换成工厂产物（真实 Model 或演示 Model）
-            agent.model = options.createModel(provider);
-
-            const input = toModelMessages([].concat(context.history || [], messages));
-
-            push({ type: "loading", text: "" });
-
-            agent.generate(
-                input,
-                function (text) { push({ type: "text", text: text }); },
-                function (text) { push({ type: "thinking", text: text }); }
-            ).then(function () {
-                finished = true;
-                notify();
-            }, function (error) {
-                failure = error;
-                finished = true;
-                notify();
-            });
-
-            return (async function* () {
-                while (true) {
-                    if (queue.length) {
-                        yield queue.shift();
-                        continue;
-                    }
-                    if (finished) {
-                        if (failure) throw failure;
-                        return;
-                    }
-                    await new Promise(function (resolve) { wake = resolve; });
-                }
-            })();
-        },
-
-        response: function (type, payload) {
-            if (type !== "tool-result" || !payload) return;
-            const waiter = globalThis[payload.id];
-            if (typeof waiter !== "function") return;
-            waiter(payload.result, payload.status);
-        }
-    });
-
-    return adapter;
-}
 
 // 模型服务配置：默认种子 + 本地持久化（增删改由设置页驱动）
 
@@ -3988,6 +4506,413 @@ function shortHost(url) {
         return String(url || "").replace(/^https?:\/\//, "").split("/")[0];
     }
 }
+
+// 极简 EventEmitter：on / off / emit，供 Response 复用
+class Emitter {
+  constructor() {
+    this._events = Object.create(null);
+  }
+
+  on(event, listener) {
+    if (typeof listener !== 'function') return this;
+    const list = this._events[event] || (this._events[event] = []);
+    list.push(listener);
+    return this;
+  }
+
+  off(event, listener) {
+    const list = this._events[event];
+    if (!list) return this;
+    const idx = list.indexOf(listener);
+    if (idx >= 0) list.splice(idx, 1);
+    if (list.length === 0) delete this._events[event];
+    return this;
+  }
+
+  // #doc:emit
+  emit(event, ...args) {
+    const list = this._events[event];
+    if (!list || list.length === 0) return false;
+    // 复制一份再触发，避免 off 回调过程中影响本次派发
+    for (const fn of list.slice()) {
+      try {
+        fn.apply(null, args);
+      } catch (e) {
+        // 单个监听器异常不影响其它监听器，也不再冒泡成进程级异常
+        console.error(e);
+      }
+    }
+    return true;
+  // #end
+  }
+}
+
+// Response：暴露 on/off 事件机制，承载 status / headers / 流式 data/end/error
+
+class Response extends Emitter {
+  constructor() {
+    super();
+    // #doc:state
+    this.status = 0;
+    this.headers = {};
+    this.ok = false;
+    this._done = false; // 标记是否已经 end/error，防止重复触发
+    this._sseMode = false; // SSE 模式：按 \n\n 分割事件，提取 data: 字段原始字符串
+    this._sseBuffer = ''; // SSE 缓冲区，处理 chunk 边界
+    this._cancel = null; // 由 createFetch 注入，用于中断底层请求
+    this._errorPending = null; // 消费者还没来得及注册时就发生的错误，注册后补发
+    // #end
+  }
+
+  // 注册监听；error 是一次性终态，注册时若已发生则补发
+  // #doc:replay
+  on(event, listener) {
+    super.on(event, listener);
+    if (event === 'error' && this._errorPending) {
+      const err = this._errorPending;
+      this._errorPending = null;
+      // 异步补发，避免在注册栈里同步回调
+      queueMicrotask(() => this.emit('error', err));
+    }
+    return this;
+  // #end
+  }
+
+  // 主动取消请求，失败统一从 error 事件返回
+  cancel() {
+    if (this._cancel) this._cancel();
+    return this;
+  }
+
+  // 统一读取响应头：浏览器是 Headers 对象，Node 是普通对象
+  header(name) {
+    const headers = this.headers;
+    if (!headers) return undefined;
+    if (typeof headers.get === 'function') return headers.get(name) ?? undefined;
+    return headers[name];
+  }
+
+  // 提供一个统一入口让 adapter 推数据，屏蔽 Emitter 的细节
+  _push(type, payload) {
+    if (this._done && type !== 'error') return;
+
+    // SSE 模式：缓冲 + 按 \n\n 分割，提取 data: 字段原始字符串
+    // #doc:sse
+    if (type === 'data' && this._sseMode) {
+      this._sseBuffer += payload;
+
+      // 按 \n\n 分割出完整事件，最后一段可能不完整
+      const parts = this._sseBuffer.split(/\r{0,1}\n\r{0,1}\n/);
+      this._sseBuffer = parts.pop();
+
+      for (const part of parts) {
+        const payload = this._extractSSEData(part);
+        if (payload !== null) {
+          this.emit('data', payload);
+        }
+      }
+      return;
+    // #end
+    }
+
+    if (type === 'end') {
+      // SSE 模式下，flush 缓冲区残留
+      if (this._sseMode && this._sseBuffer.trim()) {
+        const payload = this._extractSSEData(this._sseBuffer);
+        if (payload !== null) {
+          this.emit('data', payload);
+        }
+        this._sseBuffer = '';
+      }
+      this._done = true;
+    }
+    if (type === 'error') {
+      this._done = true;
+      const listeners = this._events && this._events['error'];
+      if (!listeners || listeners.length === 0) {
+        // 消费者还没注册监听，先缓存，注册时补发
+        this._errorPending = payload;
+        return;
+      }
+    }
+
+    this.emit(type, payload);
+  }
+
+  // 从一个 SSE 事件块中提取 data: 字段内容（去掉前缀，多行用 \n 拼接）
+  // #doc:extract
+  _extractSSEData(raw) {
+    const dataLines = [];
+    for (const line of raw.split('\n')) {
+      if (line.startsWith('data:')) {
+        dataLines.push(line.replace(/^data:\s*/, '').replace(/\r$/, ''));
+      }
+    }
+    if (dataLines.length === 0) return null;
+    return dataLines.join('\n');
+  // #end
+  }
+}
+
+// fetch 工厂：注入 adapter，返回对外的 fetch 函数
+
+// 只有普通对象才自动 JSON 序列化，ArrayBufferView / Blob / FormData 等保持原样
+function isPlainBody(body) {
+  return Object.prototype.toString.call(body) === '[object Object]';
+}
+
+function createFetch(adapter) {
+  // #doc:factory
+  return function fetch(options) {
+    // 必须返回 Promise<response>，让调用方能 .then(res => res.on(...))
+    return new Promise((resolve, reject) => {
+      if (!options || !options.url) {
+        reject(new Error('fetch: options.url is required'));
+        return;
+      }
+
+      // 请求体是普通对象时自动序列化，避免 Node 端 req.write(object) 抛 TypeError
+      if (isPlainBody(options.body)) {
+        options = Object.assign({}, options, { body: JSON.stringify(options.body) });
+      }
+
+      const response = new Response();
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      let timer = null;
+      let failed = false;
+
+      response._cancel = () => { if (controller) controller.abort(); };
+
+      // adapter 调用前先把 response 交出去，确保 .then(res => ...) 里能立刻 on(...) 注册监听
+      // 用 queueMicrotask 推后一拍，避免同步 resolve 后用户立刻注册的监听错过首个 data
+      queueMicrotask(() => resolve(response));
+  // #end
+
+      const clearTimer = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+
+      // #doc:hooks
+      const hooks = {
+        onResponse(meta) {
+          if (meta && typeof meta.status === 'number') {
+            response.status = meta.status;
+            response.ok = meta.status >= 200 && meta.status < 300;
+          }
+          if (meta && meta.headers) {
+            response.headers = meta.headers;
+
+            // 自动检测 SSE：浏览器 Headers 对象用 get()，Node 的 plain object 用 []
+            const contentType =
+              (typeof meta.headers.get === 'function' && meta.headers.get('content-type')) ||
+              meta.headers['content-type'] ||
+              '';
+            if (contentType.includes('text/event-stream')) {
+              response._sseMode = true;
+            }
+          }
+
+          // 非 2xx 单独通知：不占用 error 事件、不锁 _done，错误体照常投递
+          if (response.status >= 400) {
+            response.emit('http-error', { status: response.status, headers: response.headers });
+          }
+        },
+        onData(chunk) {
+          response._push('data', chunk);
+        },
+        onEnd() {
+          clearTimer();
+          response._push('end');
+        },
+        onError(err) {
+          if (failed) return;
+          failed = true;
+          clearTimer();
+          // 错误同时通过 error 事件 和 catch 暴露，避免遗漏
+          response._push('error', err);
+          reject(err);
+        }
+      };
+      // #end
+
+      // #doc:abort
+      const abortWith = (err) => {
+        if (controller) controller.abort();
+        hooks.onError(err);
+      };
+
+      // 超时：到点先中断底层请求，再走统一错误通道
+      if (options.timeout > 0) {
+        timer = setTimeout(() => {
+          timer = null;
+          abortWith(new Error('fetch: 请求超时（' + options.timeout + 'ms）'));
+        }, options.timeout);
+      }
+
+      // 外部 signal
+      if (options.signal) {
+        if (options.signal.aborted) {
+          abortWith(new Error('fetch: 请求已取消'));
+          return;
+        }
+        options.signal.addEventListener('abort', () => {
+          abortWith(new Error('fetch: 请求已取消'));
+        });
+      }
+
+      // 把内部 controller 的 signal 交给 adapter，adapter 可据此中断底层请求
+      const requestOptions = controller ? Object.assign({}, options, { signal: controller.signal }) : options;
+
+      let ret;
+      try {
+        ret = adapter(requestOptions, hooks);
+      } catch (err) {
+        hooks.onError(err);
+        return;
+      }
+      // adapter 允许返回 Promise，失败也要走同一条错误通道
+      if (ret && typeof ret.then === 'function') ret.then(null, hooks.onError);
+      // #end
+    });
+  };
+}
+
+// 浏览器环境适配器：基于原生 fetch + ReadableStream
+// adapter 协议：(options, { onData, onEnd, onError, onResponse }) => void
+function browserAdapter(options, { onData, onEnd, onError, onResponse }) {
+  const { url, method = 'GET', headers = {}, body, signal } = options;
+
+  if (typeof fetch !== 'function') {
+    onError(new Error('Global fetch is not available in this environment'));
+    return;
+  }
+
+  fetch(url, { method, headers, body, signal })
+    .then(async (res) => {
+      if (typeof onResponse === 'function') {
+        onResponse({
+          status: res.status || 0,
+          headers: res.headers || {}
+        });
+      }
+
+      // 没有 body（例如 204）直接结束
+      if (!res.body) {
+        onEnd();
+        return;
+      }
+
+      // #doc:read
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+
+      // 循环读取流直到 done
+      // 用 async IIFE 形式启动，错误统一走 onError
+      (async () => {
+        try {
+          // eslint-disable-next-line no-constant-condition
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) {
+              onEnd();
+              return;
+            }
+            // value 是 Uint8Array，解码为字符串
+            onData(decoder.decode(value, { stream: true }));
+      // #end
+          }
+        } catch (err) {
+          onError(err);
+        }
+      })();
+    })
+    .catch((err) => onError(err));
+}
+
+// Node 环境适配器：基于 http / https，天然流式输出
+// adapter 协议：(options, { onData, onEnd, onError, onResponse }) => void
+// 运行时不通过顶层 import 静态拉取 node 内置模块，而是 await import 按需加载，
+// 避免在浏览器 / bundler 解析阶段触发对 'http' / 'https' / 'url' 的静态分析。
+async function nodeAdapter(options, { onData, onEnd, onError, onResponse }) {
+  // #doc:lazy
+  const [{ default: http }, { default: https }, { URL }] = await Promise.all([
+    import('http'),
+    import('https'),
+    import('url')
+  ]);
+  // #end
+
+  const { url, method = 'GET', headers = {}, body, signal } = options;
+
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch (e) {
+    onError(e);
+    return;
+  }
+
+  const isHttps = parsed.protocol === 'https:';
+  const lib = isHttps ? https : http;
+
+  const reqOptions = {
+    method,
+    hostname: parsed.hostname,
+    port: parsed.port || (isHttps ? 443 : 80),
+    path: parsed.pathname + parsed.search,
+    headers
+  };
+
+  // #doc:req
+  const req = lib.request(reqOptions, (res) => {
+    // 把 status / headers 同步给 Response（若上游关心）
+    if (typeof onResponse === 'function') {
+      onResponse({
+        status: res.statusCode || 0,
+        headers: res.headers || {}
+      });
+    }
+
+    res.setEncoding('utf8');
+    res.on('data', (chunk) => onData(chunk));
+    res.on('end', () => onEnd());
+    res.on('error', (err) => onError(err));
+  });
+
+  req.on('error', (err) => onError(err));
+  // #end
+
+  // 取消 / 超时：直接中断底层请求，错误从 req 的 error 事件返回
+  // #doc:abort
+  if (signal) {
+    if (signal.aborted) {
+      onError(new Error('请求已取消'));
+      return;
+    }
+    signal.addEventListener('abort', () => {
+      req.destroy(new Error('请求已取消'));
+  // #end
+    });
+  }
+
+  if (body != null) {
+    req.write(body);
+  }
+  req.end();
+}
+
+// 入口：环境判断 + 选择 adapter，构造并导出 fetch
+
+// 浏览器存在 window / document；Node 不存在。SSR 环境需要 polyfill 时也能正确走 nodeAdapter
+// #doc:pick
+const isBrowser = typeof window !== 'undefined' && typeof window.document !== 'undefined';
+
+const adapter = isBrowser ? browserAdapter : nodeAdapter;
+
+const fetch$1 = createFetch(adapter);
 
 // 连接诊断：直接对 baseURL 发一次最小的 chat/completions，把失败翻译成用户能懂的结论。
 // 这里刻意使用 @auipage/fetch（而不是原生 fetch），把 data / http-error / timeout / abort 这套事件真正跑一遍。

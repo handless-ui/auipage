@@ -7,7 +7,7 @@
 <title>源码解读 · AuiPage 中：sendMessage 与分片泵</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="入口卫语句、task 句柄的每个字段、pump 的四个落定点、preType/preText 合并带，以及 streamFun 为什么会被丢弃。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -149,7 +149,7 @@
         // 回显用户消息
         for (let i = 0; i &lt; content.length; i++) {
             this._render(task, input.role, content[i]);
-        }</pre></div></div>
+        }</pre></div></div>
   <p>两个拒绝都是<b>字符串</b>而不是 <code>Error</code>：<code>reject("当前正在执行中")</code>、<code>reject("消息格式不正确")</code>。
   所以 <code>catch (e)</code> 里 <code>e.message</code> 是 <code>undefined</code>，要 <code>String(e)</code> 才能拿到文案。<b>这是当前版本的既有契约</b>，
   改它属于破坏性变更，暂时别动。</p>
@@ -227,7 +227,7 @@ const pump = () =&gt; {
 
             if (task.endRequest) return finishEnd();
             if (task.ended) return;
-            pump();</pre></div></div>
+            pump();</pre></div></div>
   <p><code>pump()</code> 每次只做一件事：调一次 <code>generator.next()</code>，然后<b>把后续交给 <code>.then</code></b>。
   之所以不用 <code>while</code>，是因为每次 <code>next()</code> 都可能 await 一个网络往返，用 <code>while</code> 就只能写 <code>await</code>，
   而 <code>await</code> 会把整个函数变成异步，<code>sendMessage</code> 里那些同步卫语句就没法在“进执行期前”拦住了。</p>
@@ -279,7 +279,7 @@ const pump = () =&gt; {
         task.preText += text;
         if (task.streamFun) callSafely(task.streamFun, value.text);
     }
-};</pre></div></div>
+};</pre></div></div>
   <p>生成的片段有两种命运：<b>能流的</b>（<code>loading</code> / <code>thinking</code> / <code>text</code>）和<b>不能流的</b>（<code>tool-call</code> 等）。
   能流的片段不会一条一条进 <code>cacheMessages</code>，而是先被<b>合并</b>——连续的同类文本会攒成一大段，最后只入一条消息。
   这条合并带就是 <code>preType</code> + <code>preText</code>。</p>
@@ -364,9 +364,9 @@ const pump = () =&gt; {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
-<script src="../assets/js/docs.js?v=4249684a"></script>
-<script src="../assets/agent/boot.js?v=4249684a"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

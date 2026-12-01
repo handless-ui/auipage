@@ -1,11 +1,11 @@
 <!--meta {"title": "源码解读 · agent：工具循环与两条回传通道", "desc": "Agent 构造、system 原地注入、runConversation 的 maxSteps 循环、callFuns 的并发与失败转文本、createTool 的后端事件与前端 globalThis 回传。", "section": "read", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 04</em>agent：工具循环与两条回传通道</h1>
-<p class="lede"><code>@auipage/agent</code> 200 行，四个文件。它负责“让模型能动手”：一轮模型输出工具调用，执行，把结果塞回去，再来一轮。难点在<b>工具可能跑在浏览器里</b>。</p>
-<div class="badges"><span class="badge">200 行</span><span class="badge">4 个文件</span><span class="badge">maxSteps</span><span class="badge">前端工具</span></div></div>
+<p class="lede"><code>@auipage/agent</code> 251 行，四个文件。它负责“让模型能动手”：一轮模型输出工具调用，执行，把结果塞回去，再来一轮。难点在<b>工具可能跑在浏览器里</b>。</p>
+<div class="badges"><span class="badge">251 行</span><span class="badge">4 个文件</span><span class="badge">maxSteps</span><span class="badge">前端工具</span></div></div>
 
 <section class="block">
-  <div class="block-head"><span class="idx">01</span><h2>Agent 的五个字段，和 maxSteps 的 0</h2></div>
+  <div class="block-head"><span class="idx">01</span><h2>Agent 的六个字段，和 maxSteps 的 0</h2></div>
   <div class="prose">
   {{src packages/agent/src/index.js#ctor}}
   <p><code>model</code> 被包成 <code>new Model(option.model)</code>，所以外部传的是<b>普通配置对象</b>，不是 <code>Model</code> 实例。

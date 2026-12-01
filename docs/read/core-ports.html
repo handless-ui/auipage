@@ -7,7 +7,7 @@
 <title>源码解读 · 端口：Adapter 与 Runtime 的契约</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="五个端口类的同一个模板、initOption 会改写默认值对象带来的污染风险、EmptyFunction 的作用，以及每个方法被谁调用。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -65,7 +65,7 @@
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 08</em>端口：Adapter 与 Runtime 的契约</h1>
 <p class="lede"><code>core</code> 里最“无聊”的六个文件，恰恰是整套框架能被替换的原因。它们全是同一个模板：声明默认值、把用户传的合并进来、挂上 <code>name</code>。</p>
-<div class="badges"><span class="badge">6 个文件</span><span class="badge">114 行</span><span class="badge">端口模式</span><span class="badge">零依赖</span></div></div>
+<div class="badges"><span class="badge">6 个文件</span><span class="badge">117 行</span><span class="badge">端口模式</span><span class="badge">零依赖</span></div></div>
 
 <nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>一个模板，抄了五遍</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>那个展开运算符不是装饰</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>name 字段：唯一的“接口声明”</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>每个方法被谁调</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>MessageStream：给工具一个“往页面推”的口子</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>为什么不写接口声明</span></a></div></nav>
 <section class="block" id="s-01">
@@ -77,7 +77,7 @@
     run: EmptyFunction,
     response: EmptyFunction,
 };
-</pre></div></div>
+</pre></div></div>
   <p>把默认实现写成一个常量，再在构造里做一次“合并 + 拷贝”，好处是<b>三个问题一次解决</b>：</p>
   <p><b>① 用户可以不实现任何方法。</b><code>EmptyFunction</code> 就是 <code>() =&gt; void 0</code>，一行。它让 <code>AuiPage</code> 里那些
   <code>this.adapter.ThreadList?.list(...)</code> 的调用永远不会因为“方法不存在”抛 <code>TypeError</code>。</p>
@@ -94,7 +94,7 @@
   <div class="code"><div class="code-head"><span class="file">packages/core/src/ChatTransportAdapter.js</span><span class="ln">:16</span><button data-copy="">复制</button></div><div class="code-body"><pre>let value = initOption(options, { ...DEFAUTL_OPTIONS });
 for (let key in DEFAUTL_OPTIONS) {
     this[key] = value[key];
-}</pre></div></div>
+}</pre></div></div>
   <p><code>{ ...DEFAUTL_OPTIONS }</code> 必须存在。因为 <code>initOption(setOption, defaultOption)</code> 的实现是
   <b>把 <code>setOption</code> 的每个键写进 <code>defaultOption</code> 并返回它</b>——它是<b>原地改写第二个参数</b>。</p>
   <p>如果直接写 <code>initOption(options, DEFAUTL_OPTIONS)</code>，模块级常量就被第一个实例改掉了：
@@ -147,7 +147,7 @@ for (let key in DEFAUTL_OPTIONS) {
   <div class="code"><div class="code-head"><span class="file">packages/core/src/MessageStream.js</span><span class="ln">:4</span><button data-copy="">复制</button></div><div class="code-body"><pre>function MessageStream(send, end) {
     this.send = send || EmptyFunction;
     this.end = end || EmptyFunction;
-}</pre></div></div>
+}</pre></div></div>
   <p>它只有两个字段，没有 <code>name</code>，也不走 <code>mount</code>。因为它不是端口，是<b>一个通道</b>：</p>
   <p><code>send</code> 被 <code>createTool</code> 用来推 <code>tool-call</code> 事件（<code>pending</code> 与 <code>success/error</code> 两次），
   <code>end</code> 用来在流结束时收尾。<b>方向是单向的：服务端 → 页面</b>。</p>
@@ -225,9 +225,9 @@ for (let key in DEFAUTL_OPTIONS) {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
+<script src="../assets/js/docs.js?v=e42135bf"></script>
+<script src="../assets/agent/boot.js?v=e42135bf"></script>
 
 </body>
 </html>

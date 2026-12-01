@@ -1,4 +1,4 @@
-import { fetch } from "@auipage/fetch/src/index.js";
+import { fetch } from "@auipage/fetch";
 import parseString from "./parseString.js";
 import handleChoices, { flushThinkBuffer } from "./streamHandler.js";
 
