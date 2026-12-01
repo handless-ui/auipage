@@ -67,6 +67,34 @@ export function createSettings(options) {
     const grid = el("div", "agt-set-grid");
     body.appendChild(grid);
 
+    const foot = el("div", "agt-set-foot");
+    const privacy = el("p", "agt-set-privacy", "模型配置与会话只保存在这台设备的浏览器里，不会上传服务器。");
+    const clear = el("button", "agt-clear", "清除全部本地数据");
+    clear.type = "button";
+    let armed = false;
+    clear.addEventListener("click", function () {
+        if (!armed) {
+            armed = true;
+            clear.classList.add("is-armed");
+            clear.textContent = "再点一次确认清除";
+            setTimeout(function () {
+                armed = false;
+                clear.classList.remove("is-armed");
+                clear.textContent = "清除全部本地数据";
+            }, 3000);
+            return;
+        }
+        try {
+            Object.keys(localStorage).forEach(function (key) {
+                if (key.indexOf("auipage.docs.agent.v1.") === 0) localStorage.removeItem(key);
+            });
+        } catch (e) { /* ignore */ }
+        location.reload();
+    });
+    foot.appendChild(privacy);
+    foot.appendChild(clear);
+    body.appendChild(foot);
+
     const editor = el("div", "agt-editor");
     const editorCard = el("div", "agt-editor-card");
     editor.appendChild(editorCard);

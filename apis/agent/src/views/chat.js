@@ -31,8 +31,10 @@ function prettyResult(result) {
 const SUGGESTIONS = [
     "auipage 是什么",
     "我现在在看哪一篇",
-    "工具是怎么被调用的",
-    "模型地址连不上怎么办"
+    "这一页属于哪个分组",
+    "文档索引收录了多少",
+    "展开这一节",
+    "试一次工具失败"
 ];
 
 // 回答正文里被反引号包起来、又正好是这些问句时，转成可点击的入口
@@ -70,6 +72,20 @@ export function createChatView(container, scope) {
         emptyEl = el("div", "agt-empty");
         emptyEl.appendChild(el("h2", "", "你好，我是 auipage 助手"));
         emptyEl.appendChild(el("p", "", "可以问我这套文档里的任意一篇，也可以让我解释某个包的实现。回答会实时流式输出，工具调用也看得见。"));
+
+        const guide = el("div", "agt-guide");
+        [
+            ["1", "先试演示", "不联网、不要密钥，直接点下面的问题"],
+            ["2", "本机接 Ollama", "设置里填 localhost:11434，按提示放行 CORS"],
+            ["3", "接自己的网关", "任意允许跨域的 OpenAI 兼容地址"]
+        ].forEach(function (row) {
+            const item = el("div", "agt-guide-item");
+            item.appendChild(el("b", "", row[0]));
+            item.appendChild(el("span", "", row[1]));
+            item.appendChild(el("small", "", row[2]));
+            guide.appendChild(item);
+        });
+        emptyEl.appendChild(guide);
 
         const box = el("div", "agt-chips");
         SUGGESTIONS.forEach(function (text) {

@@ -1394,8 +1394,10 @@ function prettyResult(result) {
 const SUGGESTIONS = [
     "auipage 是什么",
     "我现在在看哪一篇",
-    "工具是怎么被调用的",
-    "模型地址连不上怎么办"
+    "这一页属于哪个分组",
+    "文档索引收录了多少",
+    "展开这一节",
+    "试一次工具失败"
 ];
 
 // 回答正文里被反引号包起来、又正好是这些问句时，转成可点击的入口
@@ -1433,6 +1435,20 @@ function createChatView(container, scope) {
         emptyEl = el$1("div", "agt-empty");
         emptyEl.appendChild(el$1("h2", "", "你好，我是 auipage 助手"));
         emptyEl.appendChild(el$1("p", "", "可以问我这套文档里的任意一篇，也可以让我解释某个包的实现。回答会实时流式输出，工具调用也看得见。"));
+
+        const guide = el$1("div", "agt-guide");
+        [
+            ["1", "先试演示", "不联网、不要密钥，直接点下面的问题"],
+            ["2", "本机接 Ollama", "设置里填 localhost:11434，按提示放行 CORS"],
+            ["3", "接自己的网关", "任意允许跨域的 OpenAI 兼容地址"]
+        ].forEach(function (row) {
+            const item = el$1("div", "agt-guide-item");
+            item.appendChild(el$1("b", "", row[0]));
+            item.appendChild(el$1("span", "", row[1]));
+            item.appendChild(el$1("small", "", row[2]));
+            guide.appendChild(item);
+        });
+        emptyEl.appendChild(guide);
 
         const box = el$1("div", "agt-chips");
         SUGGESTIONS.forEach(function (text) {
@@ -4093,6 +4109,34 @@ function createSettings(options) {
 
     const grid = el("div", "agt-set-grid");
     body.appendChild(grid);
+
+    const foot = el("div", "agt-set-foot");
+    const privacy = el("p", "agt-set-privacy", "模型配置与会话只保存在这台设备的浏览器里，不会上传服务器。");
+    const clear = el("button", "agt-clear", "清除全部本地数据");
+    clear.type = "button";
+    let armed = false;
+    clear.addEventListener("click", function () {
+        if (!armed) {
+            armed = true;
+            clear.classList.add("is-armed");
+            clear.textContent = "再点一次确认清除";
+            setTimeout(function () {
+                armed = false;
+                clear.classList.remove("is-armed");
+                clear.textContent = "清除全部本地数据";
+            }, 3000);
+            return;
+        }
+        try {
+            Object.keys(localStorage).forEach(function (key) {
+                if (key.indexOf("auipage.docs.agent.v1.") === 0) localStorage.removeItem(key);
+            });
+        } catch (e) { /* ignore */ }
+        location.reload();
+    });
+    foot.appendChild(privacy);
+    foot.appendChild(clear);
+    body.appendChild(foot);
 
     const editor = el("div", "agt-editor");
     const editorCard = el("div", "agt-editor-card");
