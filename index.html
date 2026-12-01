@@ -31,6 +31,7 @@
             <div class="input-container">
                 <input type="text" placeholder="请输入消息">
                 <button id="send-btn">发送</button>
+                <button id="stop-btn">停止</button>
             </div>
         </div>
 
@@ -64,11 +65,17 @@
 
         aui.on("task:end", (payload) => {
             console.log("[aui] task:end", payload);
+
+            // 取消（aui.cancel()）的这一轮：撤掉已渲染的部分
+            // 要不要撤、撤哪几条都可自己决定；stop() 走的是 stopped，内容保留
+            if (payload.status === "cancelled") {
+                runtime.ChatContent.removeByParts(payload.displayed);
+            }
         });
 
         // 发送消息
         let inputEl = browserjs("input")[0];
-        browserjs("button").bind("click", async () => {
+        browserjs("#send-btn").bind("click", async () => {
             let plain = inputEl.value;
             if (plain.trim() === "") {
                 return;
@@ -79,8 +86,17 @@
                     type: "text",
                     text: plain,
                 }]
+            }).catch((error) => {
+                // 取消时 reject("已取消")，其他错误同样会到这里
+                console.log("[aui] sendMessage", error);
             });
             inputEl.value = "";
+        });
+
+        // 停止：主动结束这一轮，已产出的内容保留
+        // 需要连内容一起撤掉时换成 aui.cancel()
+        browserjs("#stop-btn").bind("click", () => {
+            console.log("[aui] stop", aui.stop());
         });
 
         browserjs("#newThread-btn").bind("click", () => {

@@ -7,7 +7,7 @@
 <title>源码解读 · 纯函数：defineTool、generator 与两个转换器</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="工具形状怎么拼、回调式生产者怎么变成异步迭代器、页面消息怎么转成模型消息与入库消息。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -64,8 +64,8 @@
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 09</em>纯函数：defineTool、generator 与两个转换器</h1>
-<p class="lede">四个没有外部依赖的文件，加起来 170 行。它们是整条链路里唯一可以单独测、不接任何端口的部分。</p>
-<div class="badges"><span class="badge">4 个文件</span><span class="badge">约 170 行</span><span class="badge">零依赖</span><span class="badge">纯函数</span></div></div>
+<p class="lede">四个没有外部依赖的文件，加起来 202 行。它们是整条链路里唯一可以单独测、不接任何端口的部分。</p>
+<div class="badges"><span class="badge">4 个文件</span><span class="badge">202 行</span><span class="badge">零依赖</span><span class="badge">纯函数</span></div></div>
 
 <nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>defineTool：只换形状，不做校验</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>generator：把回调变成可 await 的迭代器</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>五个变量：三个终态、一个缓冲、一个闸</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>finally 里的三件事</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>toModelMessages：历史进模型的唯一闸门</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>三个容易踩的细节</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>toHistoryMessages：入库前把碎片焊回去</span></a></div></nav>
 <section class="block" id="s-01">
@@ -299,9 +299,9 @@ calls.forEach((call, i) =&gt; {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
+<script src="../assets/js/docs.js?v=4249684a"></script>
+<script src="../assets/agent/boot.js?v=4249684a"></script>
 
 </body>
 </html>

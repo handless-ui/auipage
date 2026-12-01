@@ -1,5 +1,5 @@
 // 设置页：模型服务的增删改、测试连接、切换当前使用（数据落在 localStorage）
-import { probe } from "./probe.js";
+import { probe, ollamaHint } from "./probe.js";
 
 function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -22,7 +22,6 @@ function textInput(type, value, placeholder) {
     if (placeholder) input.placeholder = placeholder;
     return input;
 }
-
 
 function checkInput(labelText, checked) {
     const wrap = el("label", "agt-check");
@@ -60,9 +59,18 @@ export function createSettings(options) {
     const note = el("div", "agt-set-note");
     note.innerHTML =
         "<p><b>浏览器直连需要跨域（CORS）</b>　这里填的地址是浏览器直接请求的，对方必须允许跨域，" +
-        "否则会显示「请求被浏览器拦住」。本机 Ollama 可用 <code>OLLAMA_ORIGINS=* ollama serve</code> 放行；" +
-        "临时体验也可以用带 <code>--disable-web-security</code> 的浏览器打开本站（仅调试用）。</p>";
+        "否则会显示「请求被浏览器拦住」。本机 Ollama 启动时放行本站来源：</p>" +
+        "<p class=\"agt-cmd\"><code id=\"agt-ollama-cmd\">" + ollamaHint() + "</code>" +
+        "<button type=\"button\" class=\"agt-copy\" id=\"agt-copy-hint\">复制</button></p>" +
+        "<p class=\"is-dim\">文档站是 HTTPS 时，直连 http://localhost 可能被混合内容策略拦住；" +
+        "Safari / 企业策略下尤其常见，优先用允许 CORS 的 https 网关。</p>";
     body.appendChild(note);
+    note.querySelector("#agt-copy-hint").addEventListener("click", function () {
+        const cmd = note.querySelector("#agt-ollama-cmd").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cmd);
+        }
+    });
 
     const grid = el("div", "agt-set-grid");
     body.appendChild(grid);
@@ -72,12 +80,13 @@ export function createSettings(options) {
     const clear = el("button", "agt-clear", "清除全部本地数据");
     clear.type = "button";
     let armed = false;
+    let armTimer = null;
     clear.addEventListener("click", function () {
         if (!armed) {
             armed = true;
             clear.classList.add("is-armed");
             clear.textContent = "再点一次确认清除";
-            setTimeout(function () {
+            armTimer = setTimeout(function () {
                 armed = false;
                 clear.classList.remove("is-armed");
                 clear.textContent = "清除全部本地数据";
@@ -244,9 +253,16 @@ export function createSettings(options) {
             test.disabled = true;
             result.className = "agt-card-result";
             result.textContent = "正在请求 " + (provider.protocol === "demo" ? "演示模型" : provider.baseURL) + " …";
+            const oldSteps = box.querySelector(".agt-probe-steps");
+            if (oldSteps) oldSteps.remove();
             probe(provider, Math.min(provider.timeout || 8000, 10000)).then(function (report) {
                 result.className = "agt-card-result is-" + report.level;
                 result.textContent = report.message;
+                if (report.steps && report.steps.length) {
+                    const list = el("ul", "agt-probe-steps");
+                    report.steps.forEach(function (line) { list.appendChild(el("li", "", line)); });
+                    box.appendChild(list);
+                }
                 test.disabled = false;
             });
         });

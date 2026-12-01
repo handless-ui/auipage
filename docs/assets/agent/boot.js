@@ -14,6 +14,7 @@
     window.__AGH_LOGO__ = base + "assets/img/logo.png";
     window.__AGH_ROOT__ = root;
     window.__AGH_DOCS_BASE__ = base;
+    window.__AGH_VERSION__ = (query.match(/v=([^&]+)/) || [])[1] || "";
     try {
         var docsUrl = new URL(base, location.href);
         window.__AGH_PAGE__ = decodeURIComponent(location.pathname.slice(docsUrl.pathname.length));

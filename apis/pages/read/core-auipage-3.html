@@ -101,7 +101,7 @@
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">07</span><h2>_finalize：四步，且每一步都能失败</h2></div>
+  <div class="block-head"><span class="idx">07</span><h2>_finalize：四步，只有第 3 步会真的失败</h2></div>
   <div class="prose">
   {{src packages/core/src/AuiPage.js#finishA}}
   <p><b>第 0 步是幂等闸</b>：<code>if (!task || task.ended) return;</code> 然后<b>立刻</b> <code>task.ended = true</code>。
@@ -110,7 +110,7 @@
   <p><b>第 1 步：残留文本归并</b>。把 <code>preText</code> 收尾成一条 assistant 消息，否则最后一段流式文本会丢。
   这也解释了为什么 <code>preText</code> 要留到类型切换才落盘——<b>流结束时它一定还在</b>，就靠这里兜住。</p>
   <p>第 2 步：<code>generator.return()</code>。此时 <code>next()</code> 已 settle，调用 return 是安全的，
-  它会让适配器里的 <code>try/finally</code> 跑到，从而关闭 HTTP 流、清理计时器。<code>typeof === "function"</code> 的判空是因为
+  它会让适配器里的 <code>try/finally</code> 跑到，从而关闭 HTTP 流、清理计时器。整句被 <code>callSafely</code> 包着，所以适配器在 return 里抛错也不会打断后面的入库。<code>typeof === "function"</code> 的判空是因为
   适配器可能返回一个只有 <code>next</code> 的极简迭代器。</p>
   {{src packages/core/src/AuiPage.js#finishB}}
   <p>第 3 步：入库。三种情况会走：<code>complete</code>、<code>stopped</code>、<code>cancelled</code>（即 <code>isHistory === true</code>），

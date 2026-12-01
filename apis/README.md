@@ -190,12 +190,12 @@ apis/agent/
 └── src/
     ├── index.js         面板装配：AuiPage + 三个适配器 + 输入区/设置页
     ├── transport.js     ChatTransportAdapter：Agent → MessageStream → CreateTool 桥
-    ├── tools.js         page_info / list_pages 两个前端工具（真正在浏览器里执行）
-    ├── providers.js     模型服务配置的种子、读写与增删改（localStorage）
-    ├── probe.js         连接诊断：把跨域/密钥/404/超时翻译成人话
-    ├── models.js        provider → Model 实例（demo 协议换成脚本模型）
-    ├── demo.js          内置演示模型，契约与 Model 完全一致
-    ├── settings.js      模型服务页：卡片 + 添加/编辑/测试/设为当前/删除
+    ├── tools.js         page_info / list_pages / doc_stats 前端与适配器工具；deep_dive 演示自定义卡；demo_fail 仅演示
+    ├── providers.js     模型服务配置的种子、读写与增删改（采样参数、超时、流式、工具开关、步数）
+    ├── probe.js         用 @auipage/fetch 跑一次最小请求，输出时间线并翻译跨域/密钥/404/超时
+    ├── models.js        provider → Model 实例（demo 协议换成脚本模型，采样参数与超时全量透传）
+    ├── demo.js          内置演示模型，契约与 Model 完全一致；支持多工具并行、索引统计与自定义卡意图
+    ├── settings.js      模型服务页：卡片 + 添加/编辑/测试/设为当前/删除，诊断时间线与本地数据清除
     ├── md.js            极简 markdown（流式渲染用）
     └── views/
         ├── chat.js      ChatContentRuntime：消息、思考、工具卡片、空态
@@ -214,10 +214,18 @@ apis/agent/
   （键 `auipage.docs.agent.v1.providers`，悬浮球位置在同前缀的 `.pos`）。
 - **跨域**：浏览器直连第三方地址，对方必须允许 CORS，否则请求会被拦。
   「设置」是面板内的弹框：宽 780px、手机留 10px 边，点遮罩或右上角 × 关闭；弹框里有常驻说明，面板顶部也有提示条；本机 Ollama 可用 `OLLAMA_ORIGINS=* ollama serve` 放行。
-  连不上时点「测试连接」会给出具体结论（跨域被拦 / 密钥被拒 / 404 / 超时）。
+  连不上时点「测试连接」会给出具体结论（跨域被拦 / 密钥被拒 / 404 / 超时），并列出「开始请求 / 收到响应 / HTTP 状态 / 结束」时间线；
+  本机 Ollama 的放行命令按当前页面 origin 动态生成，可一键复制。
+- **参数真正生效**：温度、topP、maxTokens、超时、流式、工具开关、工具步数都会写进真实请求；
+  未填或关闭的项不发送，不保留“看起来有、实际不生效”的设置。
 - **演示模型**：内置「本地模型（演示）」，`protocol` 为 `demo`、只读、不可删。
   它的 `completions(params, logback, thinkback)` 与 `Model` 同契约，所以 Agent 的工具循环、
   CreateTool 的两段式等待、AuiPage 的工具卡片全是真代码，只有 token 来源是本地脚本/检索。
+- **工具场景**：一次回复可以并发多个 `tool_calls`（并排卡片）；`doc_stats` 走适配器作用域，统计真实索引；
+  `deep_dive` 用 `render` 接管卡片并等待“继续 / 跳过”再回灌；`demo_fail` 只挂在演示模型上，用来演示失败结果
+  不会中断循环。真实模型只挂载文档工具，不会出现“假失败”。
+- **首访与隐私**：首次打开显示三步引导和六条可点建议；所有配置与会话只存本机 `localStorage`，
+  设置页底部说明数据去向，并提供两段式「清除全部本地数据」。
   脚本没命中的问题会走本地检索：把 23 页正文切成 129 个小节，按中文 bigram + BM25 变体打分，
   取前 3–5 处原文句子拼成约 350 字的摘录式回答，末尾附可展开的「命中 n 处 · m 篇」清单与原文锚点链接；
   检索不到就明说，不给编造答案。索引随 `node apis/build.mjs` 自动重建。

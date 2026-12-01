@@ -2,7 +2,7 @@
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 06</em>AuiPage 中：sendMessage 与分片泵</h1>
 <p class="lede">一轮对话在 <code>AuiPage</code> 里不是 <code>while</code> 循环，而是一串 <code>.then</code> 串起来的泵。<b>每一次 <code>generator.next()</code> 都是一个可以被打断的落定点</b>。</p>
-<div class="badges"><span class="badge">148 行</span><span class="badge">pump</span><span class="badge">endRequest</span><span class="badge">合并带</span></div></div>
+<div class="badges"><span class="badge">sendMessage → pump</span><span class="badge">pump</span><span class="badge">endRequest</span><span class="badge">合并带</span></div></div>
 
 <section class="block">
   <div class="block-head"><span class="idx">01</span><h2>入口：两道卫语句，两个字符串 reject</h2></div>
@@ -36,7 +36,8 @@
   <tr><td><code>tool_calls</code></td><td><code>id → updater</code>，还没完结的工具卡</td><td><code>_handleToolCall</code></td></tr>
   <tr><td><code>ended</code> / <code>endRequest</code> / <code>endSignal</code></td><td>终态、结束请求、唤醒信号</td><td>构造 / <code>_requestEnd</code></td></tr>
   <tr><td><code>busy</code> / <code>nextPending</code></td><td>“正在处理分片”“next 还没落定”</td><td><code>pump</code></td></tr>
-  <tr><td><code>stopTimer</code></td><td>取消的兜底计时器</td><td><code>_requestEnd</code></td></tr>
+  <tr><td><code>stopTimer</code></td><td>取消的兜底计时器（<code>_requestEnd</code> 时才挂上去，所以不在字面量里）</td><td><code>_requestEnd</code></td></tr>
+  <tr><td><code>resolve</code> / <code>reject</code></td><td><code>sendMessage</code> 那个 Promise 的出口</td><td>构造</td></tr>
   </tbody></table></div>
   <p><b><code>busy</code> 和 <code>nextPending</code> 是取消逻辑的核心</b>：前者表示“正在处理分片/工具”，后者表示“<code>next()</code> 已调用但 Promise 未落定”。
   只要有一个为真，<code>_requestEnd</code> 就不会立刻收尾——必须等手上这一块落完，否则这次工具的结果会从消息里丢掉。</p>

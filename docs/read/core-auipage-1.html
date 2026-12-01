@@ -7,7 +7,7 @@
 <title>源码解读 · AuiPage 上：挂载、工具表与事件带</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="六个前置小函数的分工、适配器挂载的命名约定、三份工具表的拆分理由，以及 displayed 记账为什么存在。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -64,14 +64,14 @@
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 05</em>AuiPage 上：挂载、工具表与事件带</h1>
-<p class="lede"><code>AuiPage.js</code> 692 行，是整套框架的心脏。拆三页讲：这页讲它怎么被搭起来（前置函数、构造、事件），中页讲一轮对话怎么被泵出来，下页讲工具通道与收尾。</p>
-<div class="badges"><span class="badge">692 行</span><span class="badge">上 / 中 / 下</span><span class="badge">零依赖</span><span class="badge">控制反转</span></div></div>
+<p class="lede"><code>AuiPage.js</code> 736 行，是整套框架的心脏。拆三页讲：这页讲它怎么被搭起来（前置函数、构造、事件），中页讲一轮对话怎么被泵出来，下页讲工具通道与收尾。</p>
+<div class="badges"><span class="badge">736 行</span><span class="badge">上 / 中 / 下</span><span class="badge">零依赖</span><span class="badge">控制反转</span></div></div>
 
 <nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>先用六个函数把“出错”这件事关进笼子</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>构造函数：为什么工具要拆成三份</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>只有两个事件，而且必须复制数组</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>_render 里那本账：displayed</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>这一页的边界：什么已经定了</span></a></div></nav>
 <section class="block" id="s-01">
   <div class="block-head"><span class="idx">01</span><h2>先用六个函数把“出错”这件事关进笼子</h2></div>
   <div class="prose">
-  <p>文件开头到构造函数之前有六个小函数，它们不是工具函数，而是<b>六个约束</b>：让后面 600 行的主流程可以假设“外部调用不会炸我”。</p>
+  <p>文件开头到构造函数之前有六个小函数，它们不是工具函数，而是<b>六个约束</b>：让后面六百多行的主流程可以假设“外部调用不会炸我”。</p>
   <p><b>1. <code>mount</code>：把适配器和运行时按名字挂上</b></p>
   <div class="code"><div class="code-head"><span class="file">packages/core/src/AuiPage.js</span><span class="ln">:5</span><button data-copy="">复制</button></div><div class="code-body"><pre>function mount(aui, list, suffix) {
     const result = {};
@@ -332,9 +332,9 @@ AuiPage.prototype.off = function (event, handler) {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
+<script src="../assets/js/docs.js?v=4249684a"></script>
+<script src="../assets/agent/boot.js?v=4249684a"></script>
 
 </body>
 </html>

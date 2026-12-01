@@ -7,7 +7,7 @@
 <title>源码解读 · AuiPage 下：工具通道与收尾</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="工具卡的两段式回填、Promise.race 等界面交互、stop 与 cancel 的分岔、_finalize 的四步收尾与线程操作。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -46,7 +46,7 @@
       <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="on">21 · AuiPage 下：工具与收尾</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，且每一步都能失败</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></div><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="on">21 · AuiPage 下：工具与收尾</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，只有第 3 步会真的失败</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></div><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
     </div>
@@ -57,7 +57,7 @@
 <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="on">21 · AuiPage 下：工具与收尾</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，且每一步都能失败</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></div><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="on">21 · AuiPage 下：工具与收尾</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，只有第 3 步会真的失败</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></div><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
 
@@ -67,7 +67,7 @@
 <p class="lede">工具调用在 <code>AuiPage</code> 里是<b>两段式</b>的：<code>pending</code> 先挂卡，<code>success</code> / <code>error</code> 再回填。中间那一段，可能是在等用户点按钮。</p>
 <div class="badges"><span class="badge">2 个频道</span><span class="badge">Promise.race</span><span class="badge">stop ≠ cancel</span><span class="badge">_finalize</span></div></div>
 
-<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，且每一步都能失败</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></div></nav>
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，只有第 3 步会真的失败</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></div></nav>
 <section class="block" id="s-01">
   <div class="block-head"><span class="idx">01</span><h2>pending：先挂视图，再决定谁执行</h2></div>
   <div class="prose">
@@ -359,7 +359,7 @@ AuiPage.prototype._toolControl = function (task, call) {
 </section>
 
 <section class="block" id="s-07">
-  <div class="block-head"><span class="idx">07</span><h2>_finalize：四步，且每一步都能失败</h2></div>
+  <div class="block-head"><span class="idx">07</span><h2>_finalize：四步，只有第 3 步会真的失败</h2></div>
   <div class="prose">
   <div class="code"><div class="code-head"><span class="file">packages/core/src/AuiPage.js</span><span class="ln">:595</span><button data-copy="">复制</button></div><div class="code-body"><pre>AuiPage.prototype._finalize = async function (status, isHistory, err, by, taskArg) {
     let task = taskArg || this._currentTask;
@@ -392,7 +392,7 @@ AuiPage.prototype._toolControl = function (task, call) {
   <p><b>第 1 步：残留文本归并</b>。把 <code>preText</code> 收尾成一条 assistant 消息，否则最后一段流式文本会丢。
   这也解释了为什么 <code>preText</code> 要留到类型切换才落盘——<b>流结束时它一定还在</b>，就靠这里兜住。</p>
   <p>第 2 步：<code>generator.return()</code>。此时 <code>next()</code> 已 settle，调用 return 是安全的，
-  它会让适配器里的 <code>try/finally</code> 跑到，从而关闭 HTTP 流、清理计时器。<code>typeof === "function"</code> 的判空是因为
+  它会让适配器里的 <code>try/finally</code> 跑到，从而关闭 HTTP 流、清理计时器。整句被 <code>callSafely</code> 包着，所以适配器在 return 里抛错也不会打断后面的入库。<code>typeof === "function"</code> 的判空是因为
   适配器可能返回一个只有 <code>next</code> 的极简迭代器。</p>
   <div class="code"><div class="code-head"><span class="file">packages/core/src/AuiPage.js</span><span class="ln">:622</span><button data-copy="">复制</button></div><div class="code-body"><pre>    // 3. 入库；失败降级为 error，避免前端误以为消息已保存
     let failure = status === "error" ? err : null;
@@ -533,7 +533,7 @@ AuiPage.prototype.unarchiveThread = function (threadId) {
 </main>
 <nav class="toc-rail" aria-label="本页目录">
 <div class="toc-rail-head"><span>本页目录</span><em>8 节</em></div>
-<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，且每一步都能失败</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></li></ol>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>pending：先挂视图，再决定谁执行</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>执行前端工具：失败也要变成“结果”</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>要界面拿结果：一场 race</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>没有视图通道时：纯工具调用</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>后端工具的回填：靠 id 找卡</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>stop 与 cancel：同一套机制，两种口径</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>_finalize：四步，只有第 3 步会真的失败</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>线程操作：四个薄壳，一个开关</span></a></li></ol>
 <a class="toc-top" href="#main">↑ 回到顶部</a>
 </nav>
 
@@ -578,9 +578,9 @@ AuiPage.prototype.unarchiveThread = function (threadId) {
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
+<script src="../assets/js/docs.js?v=4249684a"></script>
+<script src="../assets/agent/boot.js?v=4249684a"></script>
 
 </body>
 </html>

@@ -7,7 +7,7 @@
 <title>导读：怎么读这套源码</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="五个包的依赖方向、两条真实链路、术语表与三种阅读路线；写给准备动手改 auipage 的人。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -64,8 +64,8 @@
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 01</em>导读：怎么读这套源码</h1>
-<p class="lede">这一组文档不讲“怎么用”，只讲“为什么这么写”。五个包 <code>src</code> 一共 2010 行，<code>AuiPage.js</code> 一个文件占 692 行，所以它被拆成上、中、下三页单独讲。</p>
-<div class="badges"><span class="badge">5 个包</span><span class="badge">2010 行源码</span><span class="badge">10 篇</span><span class="badge">v0.2.0</span></div></div>
+<p class="lede">这一组文档不讲“怎么用”，只讲“为什么这么写”。四个 JS 包 <code>src</code> 合计 2135 行（含注释），<code>AuiPage.js</code> 一个文件占 736 行，所以它被拆成上、中、下三页单独讲。</p>
+<div class="badges"><span class="badge">5 个包</span><span class="badge">2135 行源码</span><span class="badge">10 篇</span><span class="badge">v0.2.0</span></div></div>
 
 <nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>五个包，一条从页面到模型的通路</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>两条真实链路</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>术语表</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>三种阅读路线</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>版本锚点与编写约定</span></a></div></nav>
 <section class="block" id="s-01">
@@ -75,10 +75,10 @@
   <div class="table-wrap"><table class="spec">
   <thead><tr><th>包</th><th>依赖</th><th>一句话职责</th></tr></thead>
   <tbody>
-  <tr><td><code>fetch</code><br><em>273 行</em></td><td>宿主环境</td><td>跨端请求、SSE 识别、超时与中断</td></tr>
-  <tr><td><code>model</code><br><em>277 行</em></td><td><code>fetch</code></td><td>拼 <code>chat/completions</code>、解析流、归并 <code>tool_calls</code></td></tr>
-  <tr><td><code>agent</code><br><em>200 行</em></td><td><code>model</code></td><td>对话循环、工具编排、SSE 下发</td></tr>
-  <tr><td><code>core</code><br><em>1107 行</em></td><td><code>types</code></td><td>消息与线程状态机、端口契约、工具定义</td></tr>
+  <tr><td><code>fetch</code><br><em>419 行</em></td><td>宿主环境</td><td>跨端请求、SSE 识别、超时与中断</td></tr>
+  <tr><td><code>model</code><br><em>393 行</em></td><td><code>fetch</code></td><td>拼 <code>chat/completions</code>、解析流、归并 <code>tool_calls</code></td></tr>
+  <tr><td><code>agent</code><br><em>251 行</em></td><td><code>model</code></td><td>对话循环、工具编排、SSE 下发</td></tr>
+  <tr><td><code>core</code><br><em>1072 行</em></td><td><code>types</code></td><td>消息与线程状态机、端口契约、工具定义</td></tr>
   <tr><td><code>types</code><br><em>只有 .d.ts</em></td><td>无</td><td>只放 <code>.d.ts</code>，运行时零依赖</td></tr>
   </tbody></table></div>
   <p>两条链路在 <code>model</code> 这里才真正汇合：页面侧从来不碰 <code>model</code>，服务端侧也不碰 <code>core</code>。
@@ -242,9 +242,9 @@ export { default as toModelMessages } from "./tools/toModelMessages.js";</pre></
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
+<script src="../assets/js/docs.js?v=4249684a"></script>
+<script src="../assets/agent/boot.js?v=4249684a"></script>
 
 </body>
 </html>

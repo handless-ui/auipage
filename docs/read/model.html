@@ -7,7 +7,7 @@
 <title>源码解读 · model：请求拼装与流式解析</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="Model 三个字段、settled 幂等、流式与非流式共用的 handleChoices、parseString 的输入契约、tool_calls 双路归并与 think 标签的软切分。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=2c101d79">
+<link rel="stylesheet" href="../assets/css/docs.css?v=4249684a">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -46,7 +46,7 @@
       <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="on">17 · model：流式解析</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：七种形状都要认</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></div><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="on">17 · model：流式解析</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：按顺序试五种形状</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></div><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
     </div>
@@ -57,18 +57,18 @@
 <aside class="tree">
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
     <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="">07 · 换界面</a>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="on">17 · model：流式解析</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：七种形状都要认</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></div><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="on">17 · model：流式解析</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：按顺序试五种形状</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></div><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
   </aside>
 
 
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 03</em>model：请求拼装与流式解析</h1>
-<p class="lede"><code>@auipage/model</code> 277 行，只做一件事：把「消息数组 + 工具清单」发出去，把「返回的流」拼回 <code>content</code> 和 <code>tool_calls</code>。
+<p class="lede"><code>@auipage/model</code> 393 行，只做一件事：把「消息数组 + 工具清单」发出去，把「返回的流」拼回 <code>content</code> 和 <code>tool_calls</code>。
 它的难点全在流上——chunk 边界不落在语义边界上。</p>
-<div class="badges"><span class="badge">277 行</span><span class="badge">5 个文件</span><span class="badge">SSE / NDJSON</span><span class="badge">think 标签</span></div></div>
+<div class="badges"><span class="badge">393 行</span><span class="badge">5 个文件</span><span class="badge">SSE / NDJSON</span><span class="badge">think 标签</span></div></div>
 
-<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：七种形状都要认</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></div></nav>
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：按顺序试五种形状</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></div></nav>
 <section class="block" id="s-01">
   <div class="block-head"><span class="idx">01</span><h2>Model 只有三个字段</h2></div>
   <div class="prose">
@@ -196,9 +196,16 @@ if (maxTokens != null) body.max_tokens = maxTokens;</pre></div></div>
 </section>
 
 <section class="block" id="s-06">
-  <div class="block-head"><span class="idx">06</span><h2>parseString 的输入契约：七种形状都要认</h2></div>
+  <div class="block-head"><span class="idx">06</span><h2>parseString 的输入契约：按顺序试五种形状</h2></div>
   <div class="prose">
   <p>这个函数不知道自己在解析哪家服务商，只知道“拿到的可能是这几种东西”。它按“先剥结束标记，再试单条，再试多事件，最后试 NDJSON”的顺序试：</p>
+  <ul>
+  <li>空串，或只有 <code>data: [DONE]</code> → 直接返回 <code>[]</code>；</li>
+  <li>单条带 <code>data: </code> 前缀的 JSON；</li>
+  <li>裸 JSON，包括 pretty-printed 的多行对象；</li>
+  <li>多条 SSE，用 <code>\n\ndata: </code> 切开；</li>
+  <li>NDJSON，逐行一个 JSON（跳过空行与 <code>:</code> 开头的注释行）。</li>
+  </ul>
   <div class="code"><div class="code-head"><span class="file">packages/model/src/parseString.js</span><span class="ln">:38</span><button data-copy="">复制</button></div><div class="code-body"><pre>text = text.replace(/data:\s*\[DONE\]$/, "").trim();
 if (text === "" || text === "[DONE]") return [];</pre></div></div>
   <p><code>data: [DONE]</code> 的处理有个细节：它先 <code>replace(/data:\s*\[DONE\]$/,"")</code> <b>再</b> <code>.trim()</code>。
@@ -301,7 +308,7 @@ if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, t
 </main>
 <nav class="toc-rail" aria-label="本页目录">
 <div class="toc-rail-head"><span>本页目录</span><em>8 节</em></div>
-<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：七种形状都要认</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></li></ol>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>Model 只有三个字段</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>completions 的状态全在一个闭包里</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>settled：为什么 Promise 必须自己看门</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>请求体：工具传的是 description，不是 execute</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>流式和非流式，最后都进同一个 handleChoices</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>parseString 的输入契约：按顺序试五种形状</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>tool_calls 归并：index 与 id 两条线索</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>think 标签：把“半个标签”留在缓冲区</span></a></li></ol>
 <a class="toc-top" href="#main">↑ 回到顶部</a>
 </nav>
 
@@ -346,9 +353,9 @@ if (parts.length &gt; 1) return checkError(parts.map(part =&gt; parseOne(part, t
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=2c101d79"></script>
-<script src="../assets/js/docs.js?v=2c101d79"></script>
-<script src="../assets/agent/boot.js?v=2c101d79"></script>
+<script src="../assets/vendor/shader.min.js?v=4249684a"></script>
+<script src="../assets/js/docs.js?v=4249684a"></script>
+<script src="../assets/agent/boot.js?v=4249684a"></script>
 
 </body>
 </html>

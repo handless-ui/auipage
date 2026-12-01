@@ -1,9 +1,9 @@
 <!--meta {"title": "源码解读 · model：请求拼装与流式解析", "desc": "Model 三个字段、settled 幂等、流式与非流式共用的 handleChoices、parseString 的输入契约、tool_calls 双路归并与 think 标签的软切分。", "section": "read", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 03</em>model：请求拼装与流式解析</h1>
-<p class="lede"><code>@auipage/model</code> 277 行，只做一件事：把「消息数组 + 工具清单」发出去，把「返回的流」拼回 <code>content</code> 和 <code>tool_calls</code>。
+<p class="lede"><code>@auipage/model</code> 393 行，只做一件事：把「消息数组 + 工具清单」发出去，把「返回的流」拼回 <code>content</code> 和 <code>tool_calls</code>。
 它的难点全在流上——chunk 边界不落在语义边界上。</p>
-<div class="badges"><span class="badge">277 行</span><span class="badge">5 个文件</span><span class="badge">SSE / NDJSON</span><span class="badge">think 标签</span></div></div>
+<div class="badges"><span class="badge">393 行</span><span class="badge">5 个文件</span><span class="badge">SSE / NDJSON</span><span class="badge">think 标签</span></div></div>
 
 <section class="block">
   <div class="block-head"><span class="idx">01</span><h2>Model 只有三个字段</h2></div>
@@ -88,9 +88,16 @@
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">06</span><h2>parseString 的输入契约：七种形状都要认</h2></div>
+  <div class="block-head"><span class="idx">06</span><h2>parseString 的输入契约：按顺序试五种形状</h2></div>
   <div class="prose">
   <p>这个函数不知道自己在解析哪家服务商，只知道“拿到的可能是这几种东西”。它按“先剥结束标记，再试单条，再试多事件，最后试 NDJSON”的顺序试：</p>
+  <ul>
+  <li>空串，或只有 <code>data: [DONE]</code> → 直接返回 <code>[]</code>；</li>
+  <li>单条带 <code>data: </code> 前缀的 JSON；</li>
+  <li>裸 JSON，包括 pretty-printed 的多行对象；</li>
+  <li>多条 SSE，用 <code>\n\ndata: </code> 切开；</li>
+  <li>NDJSON，逐行一个 JSON（跳过空行与 <code>:</code> 开头的注释行）。</li>
+  </ul>
   {{src packages/model/src/parseString.js#done}}
   <p><code>data: [DONE]</code> 的处理有个细节：它先 <code>replace(/data:\s*\[DONE\]$/,"")</code> <b>再</b> <code>.trim()</code>。
   因为结束标记经常紧跟在最后一条事件后面（<code>...}\n\ndata: [DONE]</code>），单独判断会漏掉；剥掉之后剩下的内容继续按正常事件解析，

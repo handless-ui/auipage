@@ -1,13 +1,13 @@
 <!--meta {"title": "源码解读 · AuiPage 上：挂载、工具表与事件带", "desc": "六个前置小函数的分工、适配器挂载的命名约定、三份工具表的拆分理由，以及 displayed 记账为什么存在。", "section": "read", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
 <h1><em>Read 05</em>AuiPage 上：挂载、工具表与事件带</h1>
-<p class="lede"><code>AuiPage.js</code> 692 行，是整套框架的心脏。拆三页讲：这页讲它怎么被搭起来（前置函数、构造、事件），中页讲一轮对话怎么被泵出来，下页讲工具通道与收尾。</p>
-<div class="badges"><span class="badge">692 行</span><span class="badge">上 / 中 / 下</span><span class="badge">零依赖</span><span class="badge">控制反转</span></div></div>
+<p class="lede"><code>AuiPage.js</code> 736 行，是整套框架的心脏。拆三页讲：这页讲它怎么被搭起来（前置函数、构造、事件），中页讲一轮对话怎么被泵出来，下页讲工具通道与收尾。</p>
+<div class="badges"><span class="badge">736 行</span><span class="badge">上 / 中 / 下</span><span class="badge">零依赖</span><span class="badge">控制反转</span></div></div>
 
 <section class="block">
   <div class="block-head"><span class="idx">01</span><h2>先用六个函数把“出错”这件事关进笼子</h2></div>
   <div class="prose">
-  <p>文件开头到构造函数之前有六个小函数，它们不是工具函数，而是<b>六个约束</b>：让后面 600 行的主流程可以假设“外部调用不会炸我”。</p>
+  <p>文件开头到构造函数之前有六个小函数，它们不是工具函数，而是<b>六个约束</b>：让后面六百多行的主流程可以假设“外部调用不会炸我”。</p>
   <p><b>1. <code>mount</code>：把适配器和运行时按名字挂上</b></p>
   {{src packages/core/src/AuiPage.js#mount}}
   <p>两个细节：<code>instance.aui = aui</code> 是<b>反向引用</b>，适配器里可以直接回调页面（比如工具需要读当前线程）；<code>name.replace(suffix,"")</code> 是命名约定——

@@ -15,7 +15,8 @@ function root() {
 export function loadIndex() {
     if (state) return Promise.resolve(state);
     if (loading) return loading;
-    loading = fetch(root() + "index.json", { cache: "no-cache" })
+    const version = (typeof window !== "undefined" && window.__AGH_VERSION__) || "";
+    loading = fetch(root() + "index.json" + (version ? "?v=" + encodeURIComponent(version) : ""), { cache: "no-cache" })
         .then(function (res) {
             if (!res.ok) throw new Error("index " + res.status);
             return res.json();
