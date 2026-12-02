@@ -1,7 +1,7 @@
 <!--meta {"title": "换界面 · auipage 文档", "desc": "同一套 AuiPage 逻辑，换成原生 DOM、React 或 Vue 渲染；运行时只负责把状态画出来。", "section": "guide", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>换界面</span></div>
-<h1><em>Guide 07</em>换界面</h1>
-<p class="lede">流程只有一份，界面可以有很多种。这一章把上一章的 DOM 运行时换掉，看看哪些代码会动、哪些不会。</p>
+<h1><em>Guide 10</em>换界面</h1>
+<p class="lede">流程只有一份，界面可以有很多种。这一章只换两个 Runtime，不动 Adapter、协议和工具：看看哪些代码会动、哪些一行都不改。</p>
 <div class="badges"><span class="badge hi">Runtime</span><span class="badge">DOM</span><span class="badge">React / Vue</span></div></div>
 
 <section class="block">
@@ -67,7 +67,7 @@
 <section class="block">
   <div class="block-head"><span class="idx">03</span><h2>React / Vue：直接用现成实现</h2></div>
   <div class="prose">
-  <p>两个兄弟仓库就是这两个运行时的完整实现，装配方式与上一章完全一样，只是不再手写 DOM：</p>
+  <p>两个官方组件库基于同一套 <code>@auipage/core</code>，装配方式与上一章完全一样，只是不再手写 DOM：</p>
   <div class="cards">
       <div class="card">
         <span class="tag">React</span>
@@ -106,6 +106,6 @@
 </section>
 
 <nav class="pager">
-<a href="{{base}}guide/core.html"><span class="dir">← 上一页</span><span class="name">装框架</span></a>
-<a class="next" href="{{base}}packages/fetch.html"><span class="dir">下一页 →</span><span class="name">API 参考</span></a>
+<a href="{{base}}guide/ports.html"><span class="dir">← 上一页</span><span class="name">两条接缝</span></a>
+<a class="next" href="{{base}}guide/compose.html"><span class="dir">下一页 →</span><span class="name">选包与组合</span></a>
   </nav>

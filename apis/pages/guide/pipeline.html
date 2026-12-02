@@ -1,0 +1,143 @@
+<!--meta {"title": "一条消息的全链路 · auipage 文档", "desc": "从 sendMessage 到模型、工具、历史落库：六个站点、三条接缝、两个环。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>全链路</span></div>
+<h1><em>Guide 04</em>一条消息的全链路</h1>
+<p class="lede">不先讲 API，先把一次“发送 → 流式回复 → 工具 → 收尾 → 刷新还在”走完。后面每一章，都是在这条链上替换某一站。</p>
+<div class="badges"><span class="badge hi">六站</span><span class="badge">三条接缝</span><span class="badge">两个环</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>一次发送，经过六个站</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>站</th><th>谁在做</th><th>产出</th></tr></thead>
+  <tbody>
+    <tr><td>1 页面</td><td><code>AuiPage.sendMessage(text)</code></td><td>一条 <code>user</code> 消息、一个 <code>task:start</code></td></tr>
+    <tr><td>2 传输适配器</td><td><code>ChatTransportAdapter.run</code></td><td>一个 <code>AsyncGenerator&lt;ContentPart&gt;</code></td></tr>
+    <tr><td>3 服务端 / 模型</td><td>你的接口 + <code>@auipage/model</code>（或任一套框架）</td><td>SSE 行，每行一个 <code>ContentPart</code></td></tr>
+    <tr><td>4 工具</td><td>后端工具直接执行；前端工具挂起等页面回传</td><td><code>pending</code> → <code>success</code> / <code>error</code></td></tr>
+    <tr><td>5 历史</td><td><code>MessageHistoryAdapter.append</code></td><td>本轮 user + assistant 消息入库</td></tr>
+    <tr><td>6 渲染</td><td><code>ChatContentRuntime.append</code></td><td>文本节点、思考块、工具卡的增量更新</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">注意第 2 站：页面不认识 SSE，也不认识模型。它只认“一个会不断吐出 <code>ContentPart</code> 的生成器”。协议、框架、语言的全部差异都被压在这一站里。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>第 1 站：页面只做三件事</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">page.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const page = new AuiPage({
+    adapter: transport,       // 怎么拿数据
+    runtime: { chat, threads }, // 怎么画
+    tools_execute: tools
+});
+
+page.on("task:start", () =&gt; lockInput());
+page.on("task:end", ({ status }) =&gt; unlockInput(status));
+
+await page.sendMessage("南京今天天气怎么样");</pre></div>
+</div>
+  <p style="margin-top:14px"><code>sendMessage</code> 内部会：把用户输入拼进当前消息 → 调 <code>adapter.run({ messages, context })</code> → 边收边交给运行时 → 结束后写历史。页面侧不需要 <code>for await</code>，也不该自己维护流式字符串。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>第 2 站：适配器把任何后端压成同一种流</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">transport.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const transport = new ChatTransportAdapter({
+    async* run({ messages, context }) {
+        const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messages, tools: context.tools }),
+            signal: context.signal
+        });
+
+        for await (const part of readSSE(res)) {
+            yield part;          // 必须是 ContentPart
+        }
+    },
+
+    async response(name, data) {
+        // 前端工具执行完，把结果送回服务端挂起处
+        if (name === "tool-result") {
+            await fetch("/api/chat/tool-result", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+        }
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px"><code>run</code> 的入参是 <code>{ messages, context: { history, tools, signal } }</code>；<code>context.tools</code> 是工具的 JSON Schema 描述数组，正好可以原样给模型。<code>response</code> 是反方向的那条通道，只有前端工具会用到。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>第 3 站：从 SSE 到四类片段</h2></div>
+  <div class="prose">
+  <p>不管后端是 <code>@auipage/agent</code>、Mastra 还是 Coze，页面只该看到四类东西：</p>
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>片段</th><th>关键字段</th><th>页面拿它做什么</th></tr></thead>
+  <tbody>
+    <tr><td>文本 / 思考 / 加载</td><td><code>type: text | thinking | loading</code>、<code>text</code> 为增量</td><td>追加到同一个节点，不重建</td></tr>
+    <tr><td>工具调用</td><td><code>id</code>、<code>name</code>、<code>caller</code>、<code>args</code>、<code>status</code></td><td>先画卡，再按状态改卡</td></tr>
+    <tr><td>工具结果</td><td>同一个 <code>id</code>、<code>status</code>、<code>result</code></td><td>把卡从“执行中”翻成“完成 / 失败”</td></tr>
+    <tr><td>结束 / 错误</td><td>流结束或抛错</td><td>解锁输入，决定任务收尾状态</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">切段规则只有一条：<b>同一个工具的所有片段必须用同一个 <code>id</code></b>。页面靠它找卡片，历史靠它配对结果。协议细节见 <a href="{{base}}guide/protocol.html">事件协议</a>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>第 4 站：工具的两个环</h2></div>
+  <div class="prose">
+  <p>工具不是“调一次就完”，它会在两个地方各转一圈。</p>
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>环</th><th>在哪转</th><th>什么时候结束</th></tr></thead>
+  <tbody>
+    <tr><td>模型环</td><td>服务端：模型要工具 → 执行 → 结果塞回消息 → 再请求模型</td><td>模型不再要工具，或到达 <code>maxSteps</code></td></tr>
+    <tr><td>页面环</td><td>端到端：服务端发 <code>pending</code> → 页面执行 → <code>response("tool-result")</code> 回传</td><td>服务端挂起的 Promise resolve，继续写同一个响应</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>后端工具</b>只转模型环，页面只看到“执行中 → 完成”；<b>前端工具</b>两个环都要转，而且第二个环可能很慢（等人点确认）。所以 <code>pending</code> 不是过渡动画，是一个真实的等待态。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>第 5、6 站：落库与渲染谁先谁后</h2></div>
+  <div class="prose">
+  <p>顺序是固定的：<b>先渲染，结束才落库</b>。流式过程中历史里没有这轮消息，刷新会丢；这是有意的——未完成的一轮不该被当成历史。</p>
+  <ul>
+    <li>任务以 <code>complete</code> / <code>stopped</code> 结束：本轮 user + assistant 一起 <code>append</code>，刷新可见；<code>stopped</code> 组带 <code>status</code>。</li>
+    <li>以 <code>cancelled</code> 结束：同样会调 <code>append</code>，组上带 <code>status: "cancelled"</code>；<code>task:end</code> 另带 <code>displayed</code> 说明页面撤掉了哪些片段。是否真的落库由 <code>MessageHistoryAdapter.append</code> 决定。</li>
+    <li>以 <code>error</code> 结束：保留已生成部分，由业务决定是否落库（默认不落）。</li>
+  </ul>
+  <p><code>ChatContentRuntime.append(role, part)</code> 的返回值决定后续增量怎么画：文本类返回“更新函数”，工具类返回“状态更新函数”。返回错类型，就会出现整段重绘或卡片不翻状态。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>三条接缝，就是三章的内容</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>接缝</th><th>换掉它</th><th>对应章节</th></tr></thead>
+  <tbody>
+    <tr><td><code>ChatTransportAdapter</code></td><td>换模型服务、换智能体框架、换语言</td><td>05–28（协议 + 12 类框架）</td></tr>
+    <tr><td><code>ChatContentRuntime</code> / <code>ThreadListRuntime</code></td><td>换 UI：DOM / React / Vue / 小程序</td><td>10、以及 auipage-vue / auipage-react</td></tr>
+    <tr><td><code>MessageHistoryAdapter</code> / <code>ThreadListAdapter</code></td><td>换存储：localStorage / DB / REST</td><td>09 与 <a href="{{base}}packages/core-ports.html">Adapter API</a></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">下一章先把第 2 站最底层的读取代码写一遍：不用任何包，只用一个流式 <code>fetch</code>。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/install.html"><span class="dir">← 上一页</span><span class="name">安装与工程结构</span></a>
+<a class="next" href="{{base}}guide/fetch.html"><span class="dir">下一页 →</span><span class="name">读一个流式接口</span></a>
+  </nav>

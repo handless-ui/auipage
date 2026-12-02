@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平台型接入 · auipage 文档</title>
+<link rel="icon" href="../assets/img/logo.png">
+<meta name="description" content="Dify、FastGPT、百炼、OpenAI 兼容接口的流式差异、服务端降级适配与能力边界：多数平台没有前端工具。">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<aside class="rail">
+    <a class="rail-brand" href="../index.html" aria-label="auipage 文档首页">
+      <img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36">
+    </a>
+    <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+  </aside>
+
+<div class="mobiletop">
+    <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
+    <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+<div class="scrim" data-drawer="close" hidden></div>
+  <div class="drawer" id="drawer" aria-hidden="true" hidden>
+    <div class="drawer-rail">
+      <button class="drawer-close" type="button" data-drawer="close" aria-label="关闭导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
+      <a class="rail-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"></a>
+      <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+    </div>
+    <div class="drawer-tree">
+      <div class="drawer-tree-title">文档目录</div>
+      <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="on">23 · 其他平台</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>四类入口</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>能力边界：先接受降级</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>Dify：解析 event + answer</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>OpenAI 兼容：一套解析吃三家</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>历史与会话</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>坑与验收</span></a></div><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+    </div>
+  </div>
+
+<div class="stage">
+<div class="shell">
+<aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="on">23 · 其他平台</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>四类入口</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>能力边界：先接受降级</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>Dify：解析 event + answer</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>OpenAI 兼容：一套解析吃三家</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>历史与会话</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>坑与验收</span></a></div><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+
+<main class="article">
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>其他平台</span></div>
+<h1><em>Guide · 对接</em>Dify、FastGPT、百炼与兼容接口</h1>
+<p class="lede">智能体已经在平台上时，页面不需要它的编排能力，只需要一条 SSE。难点不在接，而在接受“工具与历史都在平台侧”。</p>
+<div class="badges"><span class="badge hi">平台</span><span class="badge">SSE 降级</span><span class="badge">文本为主</span></div></div>
+
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>四类入口</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>能力边界：先接受降级</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>Dify：解析 event + answer</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>OpenAI 兼容：一套解析吃三家</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>历史与会话</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>坑与验收</span></a></div></nav>
+<section class="block" id="s-01">
+  <div class="block-head"><span class="idx">01</span><h2>四类入口</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>平台</th><th>入口</th><th>鉴权</th><th>流形态</th></tr></thead>
+  <tbody>
+    <tr><td>Dify</td><td><code>POST /v1/chat-messages</code></td><td><code>Bearer app-…</code></td><td><code>event: message</code> + JSON <code>answer</code></td></tr>
+    <tr><td>FastGPT</td><td><code>POST /api/v1/chat/completions</code></td><td><code>Bearer fastgpt-…</code></td><td>OpenAI 兼容 chunk</td></tr>
+    <tr><td>百炼应用</td><td>应用调用接口</td><td><code>Bearer sk-…</code></td><td>平台 SSE / OpenAI 兼容模式</td></tr>
+    <tr><td>任意 OpenAI 兼容</td><td><code>POST /v1/chat/completions</code></td><td><code>Bearer key</code></td><td>标准 delta</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">这四类都能收敛成“文本增量 + 结束”，差别只在解析。统一策略：<b>服务端解析平台格式，页面只收我们的四类片段</b>。</p>
+</div>
+</section>
+
+<section class="block" id="s-02">
+  <div class="block-head"><span class="idx">02</span><h2>能力边界：先接受降级</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>能力</th><th>Dify</th><th>FastGPT</th><th>兼容接口</th></tr></thead>
+  <tbody>
+    <tr><td>文本增量</td><td>✅</td><td>✅</td><td>✅</td></tr>
+    <tr><td>思维链</td><td>部分（<code>agent_thought</code>）</td><td>看模型</td><td>看模型</td></tr>
+    <tr><td>工具事件</td><td>平台内部，不逐条透出</td><td>平台内部</td><td>无</td></tr>
+    <tr><td>前端工具</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>会话历史</td><td><code>conversation_id</code></td><td>平台会话</td><td>自己传 messages</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">如果产品必须让页面执行工具（读页面状态、弹窗确认），平台型接法不成立，回到 16–22 的服务端框架。平台型适合“智能体已经调好，只想嵌进页面”。</p>
+</div>
+</section>
+
+<section class="block" id="s-03">
+  <div class="block-head"><span class="idx">03</span><h2>Dify：解析 event + answer</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">dify.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>async function streamDify(query: string, conversationId: string, ms: MessageStream) {
+    const response = await fetch(DIFY_BASE + "/v1/chat-messages", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + process.env.DIFY_APP_KEY,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            inputs: {},
+            query,
+            response_mode: "streaming",
+            conversation_id: conversationId || "",
+            user: "auipage-user"
+        })
+    });
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let index;
+        while ((index = buffer.indexOf("\n\n")) !== -1) {
+            const block = buffer.slice(0, index);
+            buffer = buffer.slice(index + 2);
+
+            const dataLine = block.split("\n").find((l) =&gt; l.startsWith("data:"));
+            if (!dataLine) continue;
+            const data = JSON.parse(dataLine.slice(5).trim());
+
+            if (data.event === "message" &amp;&amp; data.answer) {
+                ms.send({ type: "text", text: data.answer });
+            }
+            if (data.event === "message_end") {
+                // 可在这里把 data.conversation_id 回传给页面保存
+                return;
+            }
+            if (data.event === "error") {
+                ms.send({ type: "text", text: "平台错误：" + (data.message || "unknown") });
+            }
+        }
+    }
+}</pre></div>
+</div>
+  <p style="margin-top:14px">Dify 的 <code>answer</code> 本身就是增量，不要按句子再切。它的工具调用在平台内部完成，不会逐条给到页面；想显示“正在调用知识库”，只能靠 <code>agent_thought</code> 事件做近似提示。</p>
+</div>
+</section>
+
+<section class="block" id="s-04">
+  <div class="block-head"><span class="idx">04</span><h2>OpenAI 兼容：一套解析吃三家</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">openai-compatible.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>async function streamCompatible(
+    url: string,
+    key: string,
+    model: string,
+    messages: any[],
+    ms: MessageStream
+) {
+    const response = await fetch(url + "/chat/completions", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + key,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ model, messages, stream: true })
+    });
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let index;
+        while ((index = buffer.indexOf("\n\n")) !== -1) {
+            const block = buffer.slice(0, index);
+            buffer = buffer.slice(index + 2);
+
+            const line = block.split("\n").find((l) =&gt; l.startsWith("data:"));
+            if (!line) continue;
+            const raw = line.slice(5).trim();
+            if (raw === "[DONE]") return;
+
+            const chunk = JSON.parse(raw);
+            const text = chunk.choices?.[0]?.delta?.content;
+            if (text) ms.send({ type: "text", text });
+        }
+    }
+}</pre></div>
+</div>
+  <p style="margin-top:14px">FastGPT 的 <code>detail:false</code>、百炼的兼容模式、vLLM、OneAPI 都能走这套。模型名、路径前缀不同，解析逻辑不变；遇到 <code>[DONE]</code> 一定要 <code>return</code>，否则会继续解析空块。</p>
+</div>
+</section>
+
+<section class="block" id="s-05">
+  <div class="block-head"><span class="idx">05</span><h2>历史与会话</h2></div>
+  <div class="prose">
+  <p>平台型有两种历史策略，不能同时用：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>策略</th><th>做法</th><th>风险</th></tr></thead>
+  <tbody>
+    <tr><td>平台托管</td><td>只传 <code>query</code> + <code>conversation_id</code>，不传历史</td><td>页面历史与平台不一致，删除会话要同步两边</td></tr>
+    <tr><td>页面托管</td><td>把 <a class="term" href="../packages/core-utils.html#to-model-messages"><code>toModelMessages</code></a> 的结果拼成一段 prompt 传入</td><td>平台仍可能按自己的会话再叠一层，导致重复上下文</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">推荐平台托管：页面只保存 <code>conversation_id</code> 用于续聊；页面展示的历史只用于 UI，不回灌模型。要“删除会话”，调平台的会话删除接口，而不是只删本地。</p>
+</div>
+</section>
+
+<section class="block" id="s-06">
+  <div class="block-head"><span class="idx">06</span><h2>坑与验收</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>把平台事件名当协议</b>：Dify 的 <code>message</code> / <code>message_end</code> 不能直接给页面，必须转成 <code>text</code> / 结束。</li>
+    <li><b>重复正文</b>：Dify 的 <code>message_end</code> 可能带完整 answer；只取 <code>message</code> 增量。</li>
+    <li><b>key 进页面</b>：平台 key 权限通常很大，必须服务端代理。</li>
+    <li><b>工具卡片永远 pending</b>：平台不透出工具事件，别在页面注册同名前端工具等它回调——永远不会来。</li>
+  </ul>
+  <p>验收：纯文本流、会话续聊、平台报错三条；页面只看到四类片段，且没有“永远 pending”的卡片。</p>
+</div>
+</section>
+
+
+
+<nav class="pager">
+<a href="../guide/agent-coze.html"><span class="dir">← 上一页</span><span class="name">Coze</span></a>
+<a class="next" href="../guide/agent-any-language.html"><span class="dir">下一页 →</span><span class="name">多语言服务端</span></a>
+</nav>
+</main>
+<nav class="toc-rail" aria-label="本页目录">
+<div class="toc-rail-head"><span>本页目录</span><em>6 节</em></div>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>四类入口</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>能力边界：先接受降级</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>Dify：解析 event + answer</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>OpenAI 兼容：一套解析吃三家</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>历史与会话</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>坑与验收</span></a></li></ol>
+<a class="toc-top" href="#main">↑ 回到顶部</a>
+</nav>
+
+</div>
+</div>
+<footer class="foot" id="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <span class="foot-kicker">agent web app framework</span>
+        <div class="foot-word">auipage<span>.</span></div>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <div class="col">
+          <h4>开始与教程</h4>
+          <a href="../index.html">总览</a>
+          <a href="../guide/start.html">跑起示例</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
+        </div>
+        <div class="col">
+          <h4>参考</h4>
+          <a href="../packages/fetch.html">@auipage/fetch</a>
+          <a href="../packages/model.html">@auipage/model</a>
+          <a href="../packages/agent.html">@auipage/agent</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
+          <a href="../read/index.html">源码解读（进阶）</a>
+        </div>
+        <div class="col">
+          <h4>生态</h4>
+          <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+        </div>
+      </nav>
+      <div class="foot-meta">
+        <span>MIT License</span>
+        <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
+        <span class="foot-ver">v0.2.1</span>
+      </div>
+    </div>
+  </footer>
+
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
+
+</body>
+</html>

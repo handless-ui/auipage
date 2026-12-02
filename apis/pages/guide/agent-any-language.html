@@ -1,0 +1,206 @@
+<!--meta {"title": "多语言服务端 · auipage 文档", "desc": "不装 JS 包也能接：服务端只需满足 6 条契约；Python FastAPI、Java SseEmitter、Go Gin 三份可复制实现。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>多语言</span></div>
+<h1><em>Guide · 对接</em>多语言服务端：只要 6 条契约</h1>
+<p class="lede">页面不认识 Python、Java 或 Go，它只认识 <code>text/event-stream</code> 里的 JSON。语言无关的前提，是把这 6 条写死。</p>
+<div class="badges"><span class="badge hi">语言无关</span><span class="badge">SSE</span><span class="badge">Python / Java / Go</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>六条契约</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>#</th><th>契约</th><th>不满足会怎样</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>POST /chat</code> 收 <code>{ messages: ChatMessage[] }</code></td><td>页面不知道历史怎么给，每轮失忆</td></tr>
+    <tr><td>2</td><td>返回 <code>text/event-stream</code>，每条 <code>data: {ContentPart}\n\n</code>，逐条 flush</td><td>正文一次性到达，没有流式感</td></tr>
+    <tr><td>3</td><td>事件带稳定 <code>id</code> / <code>caller</code> / <code>status</code></td><td>工具卡片无法从 pending 更新到结果</td></tr>
+    <tr><td>4</td><td>有前端工具时提供 <code>POST /tool-result</code>，按 id 唤醒</td><td>服务端一直等，页面一直转圈</td></tr>
+    <tr><td>5</td><td>提供会话列表 / 消息读取端点（可省略，但 ThreadList 会退化）</td><td>刷新后侧栏空、历史拉不回</td></tr>
+    <tr><td>6</td><td>鉴权 + CORS + 断连 abort</td><td>裸奔、跨域失败、页面关了还在烧 token</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">这 6 条与 13 页的片段定义是同一件事的两面：13 页说“发什么”，这里说“从哪个语言发”。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>Python / FastAPI</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">server.py</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import asyncio, json
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://your.site"],
+    allow_methods=["POST", "GET"],
+    allow_headers=["*"]
+)
+
+pending: dict[str, asyncio.Future] = {}
+
+def sse(payload: dict) -&gt; str:
+    return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+
+@app.post("/chat")
+async def chat(request: Request):
+    body = await request.json()
+    messages = body.get("messages", [])
+
+    async def generate():
+        yield sse({"type": "loading", "text": "思考中"})
+        try:
+            for _ in range(8):
+                text, calls = await call_model(messages)  # 换成你的模型调用
+                for delta in text:
+                    yield sse({"type": "text", "text": delta})
+
+                if not calls:
+                    break
+
+                for call in calls:
+                    yield sse({
+                        "type": "tool-call", "status": "pending",
+                        "id": call["id"], "name": call["name"],
+                        "caller": "backend", "args": call["args"]
+                    })
+                    result = await run_tool(call["name"], call["args"])
+                    yield sse({
+                        "type": "tool-call", "status": "success",
+                        "id": call["id"], "name": call["name"],
+                        "caller": "backend", "args": call["args"], "result": result
+                    })
+                    messages.append({
+                        "role": "tool", "tool_call_id": call["id"],
+                        "content": json.dumps(result, ensure_ascii=False)
+                    })
+        except Exception as error:
+            yield sse({"type": "text", "text": "运行出错：" + str(error)})
+
+    return StreamingResponse(generate(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    })
+
+@app.post("/tool-result")
+async def tool_result(request: Request):
+    body = await request.json()
+    future = pending.pop(body.get("id"), None)
+    if future is None or future.done():
+        return {"ok": False, "error": "unknown id"}
+    future.set_result(body.get("result"))
+    return {"ok": True}</pre></div>
+</div>
+  <p style="margin-top:14px">断连检测：FastAPI 里用 <code>await request.is_disconnected()</code> 在每轮模型前检查一次，或把 <code>Request</code> 的 <code>disconnect</code> 事件接到 <code>asyncio.Task.cancel()</code>。别只依赖客户端 <code>abort</code>——它未必能传到服务端。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>Java / Spring SseEmitter</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">ChatController.java</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>@RestController
+@RequestMapping("/api")
+public class ChatController {
+
+    private final ExecutorService pool = Executors.newCachedThreadPool();
+    private final ObjectMapper json = new ObjectMapper();
+
+    @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter chat(@RequestBody ChatRequest body) {
+        SseEmitter emitter = new SseEmitter(0L); // 0 = 不超时，由业务自己收尾
+
+        pool.submit(() -&gt; {
+            try {
+                send(emitter, Map.of("type", "loading", "text", "思考中"));
+
+                for (String delta : model.stream(body.getMessages())) {
+                    send(emitter, Map.of("type", "text", "text", delta));
+                }
+                emitter.complete();
+            } catch (Exception error) {
+                emitter.completeWithError(error);
+            }
+        });
+
+        emitter.onCompletion(() -&gt; { /* 清理挂起工具 */ });
+        return emitter;
+    }
+
+    private void send(SseEmitter emitter, Object payload) throws IOException {
+        emitter.send(SseEmitter.event().data(json.writeValueAsString(payload)));
+    }
+}</pre></div>
+</div>
+  <p style="margin-top:14px"><code>SseEmitter.event().data(...)</code> 默认写出 <code>data:</code> 行和空行，正好是协议要的帧。注意 Spring 的异步超时配置（<code>spring.mvc.async.request-timeout</code>），默认值可能让长任务被提前掐断。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>Go / Gin</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">main.go</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>func chat(c *gin.Context) {
+    var body ChatRequest
+    if err := c.ShouldBindJSON(&amp;body); err != nil {
+        c.JSON(400, gin.H{"error": "bad request"})
+        return
+    }
+
+    c.Header("Content-Type", "text/event-stream")
+    c.Header("Cache-Control", "no-cache")
+    c.Header("X-Accel-Buffering", "no")
+
+    send := func(payload gin.H) {
+        raw, _ := json.Marshal(payload)
+        fmt.Fprintf(c.Writer, "data: %s\n\n", raw)
+        c.Writer.Flush()
+    }
+
+    send(gin.H{"type": "loading", "text": "思考中"})
+
+    for _, delta := range streamModel(body.Messages) {
+        send(gin.H{"type": "text", "text": delta})
+    }
+
+    send(gin.H{"type": "done"}) // 可省略，连接关闭即结束
+}</pre></div>
+</div>
+  <p style="margin-top:14px"><code>c.Writer.Flush()</code> 不能省；Gin 默认会缓冲。反向代理层还要关掉响应压缩和缓冲，见下一节。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>跨语言共同的坑</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>gzip</b>：SSE 被压缩后，代理会攒够一个 buffer 才发。关掉 <code>Content-Encoding</code>，Nginx 加 <code>proxy_buffering off</code>。</li>
+    <li><b>JSON 转义</b>：手拼字符串时，正文里的换行会破坏 <code>data:</code> 帧。统一用 <code>json.dumps</code> / <code>ObjectMapper</code> / <code>json.Marshal</code>。</li>
+    <li><b>CORS</b>：<code>EventSource</code> 不能带自定义头；我们用 <code>fetch</code> + POST，所以需要预检和 <code>Access-Control-Allow-Origin</code>。</li>
+    <li><b>断连</b>：客户端断开后，服务端生成器不会自动停；每轮循环检查一次取消标记。</li>
+    <li><b>工具 id</b>：跨语言不用 UUID v4 也行，但同一轮内必须唯一、跨事件稳定。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>用 <code>curl -N</code> 能看到逐条到达的 <code>data:</code>，不是最后一次性输出；</li>
+    <li>Python / Java / Go 三份实现输出同一种 JSON，页面无需区分语言；</li>
+    <li>前端工具回传后，服务端挂起的 Future / 等待器被唤醒；</li>
+    <li>页面关闭，服务端在 5 秒内停止模型请求。</li>
+  </ol>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-platform.html"><span class="dir">← 上一页</span><span class="name">其他平台</span></a>
+<a class="next" href="{{base}}guide/agent-frontend.html"><span class="dir">下一页 →</span><span class="name">前端内置</span></a>
+  </nav>

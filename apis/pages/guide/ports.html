@@ -1,0 +1,177 @@
+<!--meta {"title": "两条接缝 · auipage 文档", "desc": "三个 Adapter 与两个 Runtime 的完整契约：方法、参数、返回值、调用时机。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>两条接缝</span></div>
+<h1><em>Guide 09</em>两条接缝</h1>
+<p class="lede">上一章装好了框架，这一章把五个接口逐个对清楚。它们就是“数据从哪来”和“状态画到哪去”的全部边界——写对这几个方法，剩下的流程框架自己跑。</p>
+<div class="badges"><span class="badge hi">3 Adapter</span><span class="badge">2 Runtime</span><span class="badge">可替换</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>五个接口，一张表</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>接口</th><th>方法</th><th>方向</th></tr></thead>
+  <tbody>
+    <tr><td><code>ChatTransportAdapter</code></td><td><code>run</code>、<code>response</code></td><td>页面 ↔ 服务端，双向</td></tr>
+    <tr><td><code>MessageHistoryAdapter</code></td><td><code>load</code>、<code>append</code></td><td>读历史 / 写一轮</td></tr>
+    <tr><td><code>ThreadListAdapter</code></td><td><code>list</code>、<code>new</code>、<code>delete</code>、<code>archive</code>、<code>unarchive</code></td><td>会话元数据</td></tr>
+    <tr><td><code>ChatContentRuntime</code></td><td><code>init</code>、<code>append</code></td><td>消息区渲染</td></tr>
+    <tr><td><code>ThreadListRuntime</code></td><td><code>init</code>、<code>active</code>、<code>append</code>、<code>delete</code>、<code>archive</code>、<code>unarchive</code></td><td>会话列表渲染</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">装配时 key 可以随便写：<code>AuiPage</code> 先读实例的 <code>name</code>（去掉 <code>Adapter</code> / <code>Runtime</code> 后缀），读不到才用 key。所以 <code>adapter: { ChatTransport: transport }</code> 与 <code>adapter: { transport }</code> 等价——前者更清楚。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>ChatTransport：一个生成器，一条回传通道</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">transport.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>new ChatTransportAdapter({
+    // 必须同步返回 AsyncGenerator；不能是 Promise
+    async* run({ messages, context }) {
+        // messages：本轮用户消息（数组，通常一条）
+        // context.history：之前所有轮的历史组
+        // context.tools：[{ description }]，可直接给模型
+        // context.signal：用户停止 / 取消时 abort
+        yield { type: "text", text: "..." };
+    },
+
+    // 前端工具执行完的回传通道
+    async response(name, data) {
+        // name 固定为 "tool-result"
+        // data = { id, status: "success" | "error", result }
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px"><code>run</code> 返回 Promise 是最常见的错：<code>AuiPage</code> 拿到后会调 <code>.next()</code>，直接报“返回空值”。要 <code>async function*</code>，或返回一个手写的生成器对象。</p>
+  <p><code>response</code> 只在“服务端挂起、页面执行”的前端工具上触发；工具全在后端时可以不实现。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>历史与线程：一轮结束才写</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>方法</th><th>参数</th><th>返回 / 约定</th></tr></thead>
+  <tbody>
+    <tr><td><code>MessageHistory.load(threadId)</code></td><td>会话 id</td><td>历史组数组；每组含 <code>messages</code>，可能带 <code>status</code></td></tr>
+    <tr><td><code>MessageHistory.append(threadId, group)</code></td><td>当前会话 id、本轮组</td><td>Promise 会被 <code>await</code>；抛错则整轮以 error 收尾</td></tr>
+    <tr><td><code>ThreadList.new(historyMessages)</code></td><td>本轮消息组</td><td><b>必须</b>返回带 <code>threadId</code> 的对象（<code>title</code> 用于列表展示）；返回 <code>null</code> / <code>undefined</code> 抛“新建会话失败”</td></tr>
+    <tr><td><code>ThreadList.list()</code></td><td>无</td><td>会话数组，交给 <code>ThreadListRuntime.init</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">第一轮的顺序容易记反：<b>先 <code>new</code> 建会话 → 再 <code>append</code> 历史</b>。因为 <code>append</code> 需要 <code>threadId</code>，而它在 <code>new</code> 之后才存在。已有会话则跳过 <code>new</code>，直接 <code>append</code>。</p>
+  <p>历史组不是裸消息数组：它是 <code>{ messages: [...], status?: "stopped" | "cancelled" }</code>。停止和取消也入库，是否保留由 <code>append</code> 自己决定。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>两个 Runtime：append 的返回值决定增量怎么画</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">runtime.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>new ChatContentRuntime({
+    init(messages) {
+        // 切会话 / 新建时整块重建，messages 是扁平的消息数组
+    },
+
+    append(role, part) {
+        if (part.type === "text" || part.type === "thinking") {
+            const node = createNode(role, part);
+            return text =&gt; { node.textContent += text; };   // 返回更新函数
+        }
+
+        if (part.type === "tool-call") {
+            const card = createCard(part);
+            return next =&gt; updateCard(card, next);           // 返回状态更新函数
+        }
+    }
+});</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li>文本类：<code>append</code> 返回的函数收到的是<b>后续增量文本</b>，不是累计文本。</li>
+    <li>工具类：返回的函数收到的是<b>新的片段</b>（同 id、新 status / result），据此翻卡片状态。</li>
+    <li>返回 <code>void</code> 也允许：框架会跳过后续更新，代价是这类片段不再流式刷新。</li>
+    <li><code>init</code> 只给“已经落库的消息”，不含正在流式生成的内容。</li>
+  </ul>
+  <p><code>ThreadListRuntime</code> 的 <code>init</code> 收会话数组，<code>active(threadId)</code> 只改高亮，<code>append(newThread)</code> 加一行，其余三个方法对应删除 / 归档 / 取消归档。它不负责加载消息——那是 <code>MessageHistory.load</code> 的事。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>用假数据装配一次</h2></div>
+  <div class="prose">
+  <p>不接模型、不接数据库，先把五个接口跑通。这也是 UI 开发阶段最省事的做法：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">fake.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const page = new AuiPage({
+    adapter: {
+        ChatTransport: new ChatTransportAdapter({
+            async* run() {
+                for (const ch of "你好，我是 auipage。") {
+                    yield { type: "text", text: ch };
+                }
+            }
+        }),
+        MessageHistory: new MessageHistoryAdapter({
+            load: async () =&gt; [],
+            append: async () =&gt; {}
+        }),
+        ThreadList: new ThreadListAdapter({
+            list: async () =&gt; [],
+            new: async () =&gt; ({ threadId: "t1", title: "新会话" })
+        })
+    },
+    runtime: {
+        ChatContent: new ChatContentRuntime({
+            init: () =&gt; { chatEl.innerHTML = ""; },
+            append: (role, part) =&gt; {
+                const node = document.createElement("p");
+                node.textContent = part.text || "";
+                chatEl.appendChild(node);
+                return text =&gt; { node.textContent += text; };
+            }
+        }),
+        ThreadList: new ThreadListRuntime({
+            init: threads =&gt; renderList(threads),
+            active: id =&gt; highlight(id)
+        })
+    }
+});</pre></div>
+</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>换存储、换 UI，只动哪一行</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>要换的东西</th><th>改哪里</th><th>不用动</th></tr></thead>
+  <tbody>
+    <tr><td>localStorage → REST</td><td><code>MessageHistory.load/append</code></td><td>transport、runtime、AuiPage 调用</td></tr>
+    <tr><td>会话列表接后端</td><td><code>ThreadList</code> 五个方法</td><td>消息区一切逻辑</td></tr>
+    <tr><td>DOM → React / Vue</td><td>两个 Runtime 的 <code>init/append</code></td><td>三个 Adapter、工具、历史</td></tr>
+    <tr><td>换智能体框架</td><td><code>ChatTransport.run</code> 内部</td><td>Runtime、Adapter、工具注册</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">这也是 auipage-vue / auipage-react 存在的理由：它们只提供两个 Runtime 和 Provider，不重写 Adapter，也不重写协议。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>五个坑</h2></div>
+  <div class="prose">
+  <ol>
+    <li><b><code>run</code> 写成 <code>async</code> 普通函数</b>：返回的是 Promise，不是生成器。必须 <code>async*</code>。</li>
+    <li><b><code>append</code> 返回累计文本</b>：框架会把它当增量再追加一遍，界面出现重复。</li>
+    <li><b><code>ThreadList.new</code> 忘了返回 <code>threadId</code></b>：第一轮结束时直接抛错，历史也没写进去。</li>
+    <li><b>把 <code>init</code> 当成“增量入口”</b>：它只在切会话 / 新建时整体重建，流式过程走 <code>append</code>。</li>
+    <li><b><code>append</code> 里做异步渲染再返回 Promise</b>：返回值必须是函数或 <code>void</code>，Promise 会被忽略。</li>
+  </ol>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/core.html"><span class="dir">← 上一页</span><span class="name">装框架</span></a>
+<a class="next" href="{{base}}guide/ui.html"><span class="dir">下一页 →</span><span class="name">换界面</span></a>
+  </nav>

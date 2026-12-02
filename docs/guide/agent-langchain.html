@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LangChain 家族接入 · auipage 文档</title>
+<link rel="icon" href="../assets/img/logo.png">
+<meta name="description" content="LangChain、LangGraph、DeepAgent 共用 LangGraph 底座：一套 streamEvents 映射、createAgent/tool、StateGraph/interrupt、createDeepAgent 子智能体归属与版本坑。">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<aside class="rail">
+    <a class="rail-brand" href="../index.html" aria-label="auipage 文档首页">
+      <img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36">
+    </a>
+    <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+  </aside>
+
+<div class="mobiletop">
+    <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
+    <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+<div class="scrim" data-drawer="close" hidden></div>
+  <div class="drawer" id="drawer" aria-hidden="true" hidden>
+    <div class="drawer-rail">
+      <button class="drawer-close" type="button" data-drawer="close" aria-label="关闭导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
+      <a class="rail-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"></a>
+      <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+    </div>
+    <div class="drawer-tree">
+      <div class="drawer-tree-title">文档目录</div>
+      <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="on">17 · LangChain 家族</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>三者关系</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>共同底座：streamEvents 映射</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>一套适配器管三个框架</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>LangChain：createAgent + tool</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>LangGraph：图与 interrupt</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>DeepAgent：子智能体往哪归</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>版本与坑</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>验收</span></a></div><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+    </div>
+  </div>
+
+<div class="stage">
+<div class="shell">
+<aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="on">17 · LangChain 家族</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>三者关系</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>共同底座：streamEvents 映射</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>一套适配器管三个框架</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>LangChain：createAgent + tool</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>LangGraph：图与 interrupt</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>DeepAgent：子智能体往哪归</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>版本与坑</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>验收</span></a></div><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+
+<main class="article">
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>LangChain 家族</span></div>
+<h1><em>Guide · 对接</em>LangChain、LangGraph、DeepAgent</h1>
+<p class="lede">三者不是三个平行框架：LangChain 提供模型与工具抽象，LangGraph 提供图运行时，DeepAgent 是架在 LangGraph 上的“深任务”封装。所以它们共用一套 <code>streamEvents</code> 适配器。</p>
+<div class="badges"><span class="badge hi">Node / TS</span><span class="badge">streamEvents</span><span class="badge">核对 2026-12</span></div></div>
+
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>三者关系</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>共同底座：streamEvents 映射</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>一套适配器管三个框架</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>LangChain：createAgent + tool</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>LangGraph：图与 interrupt</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>DeepAgent：子智能体往哪归</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>版本与坑</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>验收</span></a></div></nav>
+<section class="block" id="s-01">
+  <div class="block-head"><span class="idx">01</span><h2>三者关系</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>层</th><th>负责</th><th>你什么时候用它</th></tr></thead>
+  <tbody>
+    <tr><td><b>LangChain</b></td><td>模型、消息、工具（<code>tool()</code>）、<code>createAgent</code></td><td>单 Agent + 工具，不需要图</td></tr>
+    <tr><td><b>LangGraph</b></td><td><code>StateGraph</code>、检查点、<code>interrupt</code>、流模式</td><td>多节点、条件边、人工确认、断点恢复</td></tr>
+    <tr><td><b>DeepAgent</b></td><td>在 LangGraph 上封装规划、文件系统、子智能体</td><td>长任务、可委派给多个子 Agent</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><code>createAgent</code> 返回的就是一个编译好的 LangGraph graph；<code>createDeepAgent</code> 也是。所以下面这套 <code>streamEvents</code> 适配器对三者都成立，只是事件里多了子图命名空间。</p>
+</div>
+</section>
+
+<section class="block" id="s-02">
+  <div class="block-head"><span class="idx">02</span><h2>共同底座：streamEvents 映射</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>v2 事件</th><th>关键字段</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td><code>on_chat_model_stream</code></td><td><code>data.chunk.content</code></td><td><code>text</code>（增量）</td></tr>
+    <tr><td><code>on_tool_start</code></td><td><code>run_id</code> / <code>name</code> / <code>data.input</code></td><td><code>tool-call · pending · backend</code></td></tr>
+    <tr><td><code>on_tool_end</code></td><td><code>run_id</code> / <code>name</code> / <code>data.output</code></td><td><code>tool-call · success</code></td></tr>
+    <tr><td><code>on_tool_error</code></td><td><code>run_id</code> / <code>name</code> / <code>data.error</code></td><td><code>tool-call · error</code></td></tr>
+    <tr><td><code>on_chain_end</code>（根）</td><td><code>data.output</code></td><td>结束，调 <code>ms.end()</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">v2 事件是 LangGraph 的稳定投影，v3 改成了 <code>stream.messages</code> / <code>stream.toolCalls</code> 的迭代器。写适配器优先用 v2；升级到 v3 时只换取数方式，映射不变。</p>
+</div>
+</section>
+
+<section class="block" id="s-03">
+  <div class="block-head"><span class="idx">03</span><h2>一套适配器管三个框架</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">langgraph-transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { MessageStream } from "@auipage/core";
+
+// graph 可以是 createAgent / StateGraph.compile() / createDeepAgent 的返回值
+export async function pipeGraph(
+    graph: any,
+    input: any,
+    ms: MessageStream,
+    threadId: string,
+    signal?: AbortSignal
+) {
+    const stream = await graph.streamEvents(input, {
+        version: "v2",
+        configurable: { thread_id: threadId },
+        signal
+    });
+
+    // 前端工具由桥接层发事件；LangChain 的 streamEvents 跳过同名工具
+    const BRIDGE_TOOLS = new Set(["showPlan"]);
+
+    for await (const ev of stream) {
+        switch (ev.event) {
+            case "on_chat_model_stream": {
+                const content = ev.data?.chunk?.content;
+                const text = typeof content === "string" ? content : "";
+                if (text) ms.send({ type: "text", text });
+                break;
+            }
+
+            case "on_tool_start":
+                if (BRIDGE_TOOLS.has(ev.name)) break;
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: ev.run_id,
+                    name: ev.name,
+                    caller: "backend",
+                    args: ev.data?.input ?? {}
+                });
+                break;
+
+            case "on_tool_end":
+                if (BRIDGE_TOOLS.has(ev.name)) break;
+                ms.send({
+                    type: "tool-call", status: "success",
+                    id: ev.run_id,
+                    name: ev.name,
+                    caller: "backend",
+                    args: ev.data?.input ?? {},
+                    result: ev.data?.output
+                });
+                break;
+
+            case "on_tool_error":
+                if (BRIDGE_TOOLS.has(ev.name)) break;
+                ms.send({
+                    type: "tool-call", status: "error",
+                    id: ev.run_id,
+                    name: ev.name,
+                    caller: "backend",
+                    args: ev.data?.input ?? {},
+                    result: String(ev.data?.error)
+                });
+                break;
+        }
+    }
+}</pre></div>
+</div>
+  <div class="note" style="margin-top:14px"><b>推理内容不在 content 里</b>：多数 Chat 模型把思维链放在 <code>chunk.additional_kwargs.reasoning_content</code>，上表只取 <code>content</code>。要显示 thinking，就在这里多读一个字段并发 <code>type:"thinking"</code>。</div>
+</div>
+</section>
+
+<section class="block" id="s-04">
+  <div class="block-head"><span class="idx">04</span><h2>LangChain：createAgent + tool</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">agent.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createAgent } from "langchain";
+import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+
+const readFile = tool(
+    async ({ path }) =&gt; fs.readFile(path, "utf8"),
+    {
+        name: "readFile",
+        description: "读取项目内文本文件",
+        schema: z.object({ path: z.string() })
+    }
+);
+
+export const agent = createAgent({
+    model: "openai:gpt-4o-mini", // 或ChatOpenAI 实例
+    tools: [readFile],
+    systemPrompt: "你是文档助手。"
+});</pre></div>
+</div>
+  <p style="margin-top:14px">接入时不用自己循环：<code>createAgent</code> 已经把“模型 → 工具 → 模型”编成图。你只需要 <code>pipeGraph(agent, { messages }, ms, threadId)</code>。</p>
+  <p style="margin-top:14px"><b>只借 execute 加一个前端工具</b>：LangChain 用 <code>tool(fn, { name, description, schema })</code>，把桥接的 <code>execute</code> 放进 <code>fn</code> 即可。LangChain 的 <code>streamEvents</code> 自己会发 <code>on_tool_start/end</code>，所以适配器要按工具名跳过 <code>showPlan</code>，桥接层是唯一事件源。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+import { createBridge, createClientTool } from "./bridge"; // 第 28 页
+
+const bridge = createBridge((event) =&gt; ms.send(event));
+// showPlanDescription 是第 28 页里的 ToolDescription
+const showPlanClient = createClientTool(showPlanDescription, bridge);
+
+export const showPlan = tool(
+    async (input) =&gt; showPlanClient.execute(input),
+    {
+        name: "showPlan",
+        description: "在页面上展示计划并等待确认",
+        schema: z.object({ content: z.string() })
+    }
+);</pre></div>
+</div>
+  <p style="margin-top:14px">完整实现见 <a href="../guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a>；后端工具不要包桥接，交给 LangChain 自己的工具事件。</p>
+</div>
+</section>
+
+<section class="block" id="s-05">
+  <div class="block-head"><span class="idx">05</span><h2>LangGraph：图与 interrupt</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">graph.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { StateGraph, MessagesAnnotation, Command, interrupt } from "@langchain/langgraph";
+import { ChatOpenAI } from "@langchain/openai";
+import { ToolNode } from "@langchain/langgraph/prebuilt";
+
+const model = new ChatOpenAI({ model: "gpt-4o-mini" }).bindTools([readFile]);
+
+async function agentNode(state: typeof MessagesAnnotation.State) {
+    const reply = await model.invoke(state.messages);
+    return { messages: [reply] };
+}
+
+function route(state: typeof MessagesAnnotation.State) {
+    const last = state.messages.at(-1);
+    return last?.tool_calls?.length ? "tools" : "__end__";
+}
+
+// 需要人工确认的节点
+function approvalNode(state: typeof MessagesAnnotation.State) {
+    const decision = interrupt({ question: "是否继续执行？", plan: "..." });
+    return { messages: [{ role: "user", content: "用户选择：" + decision }] };
+}
+
+export const graph = new StateGraph(MessagesAnnotation)
+    .addNode("agent", agentNode)
+    .addNode("tools", new ToolNode([readFile]))
+    .addNode("approval", approvalNode)
+    .addEdge("__start__", "agent")
+    .addConditionalEdges("agent", route, { tools: "tools", __end__: "__end__" })
+    .addEdge("tools", "approval")   // 每次工具执行后都停一次，等用户确认
+    .addEdge("approval", "agent")
+    .compile({ checkpointer }); // checkpointer 才能暂停后恢复</pre></div>
+</div>
+  <p style="margin-top:14px">调用 <code>interrupt</code> 时，<code>streamEvents</code> 会产出 <code>__interrupt__</code>，图停在检查点。页面确认后，用同一个 <code>thread_id</code> 再发一次 <code>new Command({ resume: "approve" })</code>，图从断点继续——这正好对应“前端工具”：pending 发出、等待回传、回传后继续。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">resume.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>// 第二次请求：不再传新消息，而是恢复
+await pipeGraph(graph, new Command({ resume: "approve" }), ms, threadId);</pre></div>
+</div>
+</div>
+</section>
+
+<section class="block" id="s-06">
+  <div class="block-head"><span class="idx">06</span><h2>DeepAgent：子智能体往哪归</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">deep-agent.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createDeepAgent } from "deepagents";
+
+export const deepAgent = createDeepAgent({
+    model: "openai:gpt-4o-mini",
+    systemPrompt: "拆解任务，必要时委派给子智能体。",
+    tools: [readFile],
+    subagents: [
+        {
+            name: "researcher",
+            description: "查资料并给出结论",
+            prompt: "你只负责检索与归纳。",
+            tools: [searchDocs]
+        }
+    ]
+});</pre></div>
+</div>
+  <p style="margin-top:14px">DeepAgent 的正文与工具事件会从子图冒出来。要区分归属，用 <code>streamMode: "custom", subgraphs: true</code> 拿到带命名空间的事件；或者把每个子智能体调用包装成一个 <code>task</code> 工具卡片，用工具 id 关联它的输出。</p>
+  <div class="note" style="margin-top:14px"><b>协议没有 namespace 字段</b>：四类片段里没有“这是哪个子智能体说的”。当前最稳的做法是“一个 task 卡片包一个子智能体”，正文仍走主 <code>text</code> 流；不要为了归属去改 core，改了就不再框架无关。</div>
+</div>
+</section>
+
+<section class="block" id="s-07">
+  <div class="block-head"><span class="idx">07</span><h2>版本与坑</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>v1 与 v0</b>：LangChain v1 用 <code>createAgent</code>，v0 用 <code>createReactAgent</code>（在 LangGraph 包里）。两者都能 <code>streamEvents</code>，但初始化参数不同。</li>
+    <li><b><code>version: "v2"</code></b>：不传可能拿到旧事件或默认投影；显式写死，升级时再改。</li>
+    <li><b>工具输出不是字符串</b>：<code>data.output</code> 可能是 <code>ToolMessage</code>，直接塞进 <code>result</code> 页面渲染会得到 <code>[object Object]</code>；先取 <code>.content</code>。</li>
+    <li><b><code>thread_id</code></b> 必须稳定：断点恢复、interrupt 全靠它；每次请求换 uuid 等于每次从零开始。</li>
+    <li><b>DeepAgent 子图</b>：不开 <code>subgraphs</code> 时，子智能体的事件会被折叠，看起来像“没有调用”。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block" id="s-08">
+  <div class="block-head"><span class="idx">08</span><h2>验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>LangChain：一次工具调用，卡片成功，正文不重复；</li>
+    <li>LangGraph：一次 <code>interrupt</code> 暂停，确认后恢复并继续回答；</li>
+    <li>DeepAgent：委派一次，能看到 task 卡片与子智能体结果；</li>
+    <li>停止：<code>signal</code> 传入后，服务端不再发起新模型请求。</li>
+  </ol>
+</div>
+</section>
+
+
+
+<nav class="pager">
+<a href="../guide/agent-mastra.html"><span class="dir">← 上一页</span><span class="name">Mastra</span></a>
+<a class="next" href="../guide/agent-pi.html"><span class="dir">下一页 →</span><span class="name">Pi</span></a>
+</nav>
+</main>
+<nav class="toc-rail" aria-label="本页目录">
+<div class="toc-rail-head"><span>本页目录</span><em>8 节</em></div>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>三者关系</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>共同底座：streamEvents 映射</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>一套适配器管三个框架</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>LangChain：createAgent + tool</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>LangGraph：图与 interrupt</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>DeepAgent：子智能体往哪归</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>版本与坑</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>验收</span></a></li></ol>
+<a class="toc-top" href="#main">↑ 回到顶部</a>
+</nav>
+
+</div>
+</div>
+<footer class="foot" id="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <span class="foot-kicker">agent web app framework</span>
+        <div class="foot-word">auipage<span>.</span></div>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <div class="col">
+          <h4>开始与教程</h4>
+          <a href="../index.html">总览</a>
+          <a href="../guide/start.html">跑起示例</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
+        </div>
+        <div class="col">
+          <h4>参考</h4>
+          <a href="../packages/fetch.html">@auipage/fetch</a>
+          <a href="../packages/model.html">@auipage/model</a>
+          <a href="../packages/agent.html">@auipage/agent</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
+          <a href="../read/index.html">源码解读（进阶）</a>
+        </div>
+        <div class="col">
+          <h4>生态</h4>
+          <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+        </div>
+      </nav>
+      <div class="foot-meta">
+        <span>MIT License</span>
+        <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
+        <span class="foot-ver">v0.2.1</span>
+      </div>
+    </div>
+  </footer>
+
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
+
+</body>
+</html>

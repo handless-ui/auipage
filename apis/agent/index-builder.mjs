@@ -1,4 +1,4 @@
-// 构建期把 24 页正文切成「小节块」，生成浏览器端检索用的 index.json。
+// 构建期把文档正文切成「小节块」，生成浏览器端检索用的 index.json。
 // 只依赖 Node 内置模块；词频规则与 src/tokenize.js 完全一致。
 import fs from "node:fs";
 import path from "node:path";
@@ -62,7 +62,7 @@ function pageTitle(html) {
 
 function sectionsOf(html) {
     const list = [];
-    const re = /<section[^>]*class="[^"]*block[^"]*"[^>]*id="(s-\d+)"[^>]*>([\s\S]*?)<\/section>/g;
+    const re = /<section[^>]*class="[^"]*block[^"]*"[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g;
     for (const m of html.matchAll(re)) {
         const anchor = m[1];
         const inner = m[2];
@@ -82,6 +82,15 @@ function sectionsOf(html) {
         if (!text && !title) continue;
         const code = pres.join(" ").slice(0, 600);
         list.push({ a: anchor, h: title, x: text, k: terms(title, text, code) });
+    }
+    if (!list.length) {
+        const main = html.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
+        const body = main ? main[1] : html;
+        const text = clip(plain(body), 780);
+        if (text) {
+            const title = pageTitle(html);
+            list.push({ a: "s-01", h: title, x: text, k: terms(title, text, "") });
+        }
     }
     return list;
 }
@@ -105,7 +114,7 @@ export function buildSearchIndex(options) {
 
     for (const file of walk(docsDir, [])) {
         const rel = path.relative(docsDir, file).split(path.sep).join("/");
-        if (rel === "index.html") continue;
+        if (rel === "index.html" || rel === "agent-frame.html") continue;
         const html = fs.readFileSync(file, "utf8");
         const sections = sectionsOf(html);
         if (!sections.length) continue;

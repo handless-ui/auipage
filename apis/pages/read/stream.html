@@ -1,0 +1,140 @@
+<!--meta {"title": "源码 · 流式与解析", "desc": "从 fetch 切帧到 model 归并 tool_calls：缓冲、增量、思考标签、失败路径。", "section": "read", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>源码</span><span class="sep">/</span><span>流式与解析</span></div>
+<h1><em>Read 38</em>流式与解析</h1>
+<p class="lede">这一段源码只解决一个问题：网络给的是一段一段的字节，模型要的是一条一条完整的事件。中间所有缓冲、切分、拼接都在这里。</p>
+<div class="badges"><span class="badge">fetch</span><span class="badge">model</span><span class="badge">SSE</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>三层，各管一段</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>层</th><th>文件</th><th>只做</th></tr></thead>
+  <tbody>
+    <tr><td>传输</td><td><code>packages/fetch/src/adapter-browser.js</code> / <code>adapter-node.js</code></td><td>拿到原始字节流，按宿主环境分别实现</td></tr>
+    <tr><td>切帧</td><td><code>fetch/src/response.js</code>、<code>fetch.js</code>、<code>emitter.js</code></td><td>判断 SSE、按空行切帧、维护终态与事件</td></tr>
+    <tr><td>语义</td><td><code>model/src/completions.js</code>、<code>streamHandler.js</code>、<code>reasoning.js</code></td><td><code>delta</code> 累积、<code>tool_calls</code> 归并、<code>&lt;think&gt;</code> 剥离</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">分层的意义是：<b>切帧层不认识模型，语义层也不认识网络</b>。所以 <code>fetch</code> 可以单独拿去读任何 SSE；<code>model</code> 也可以换成别的传输实现，只要给得出完整帧。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>切帧：一次 read 不等于一帧</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">response.js（结构示意）</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>buffer += chunk;
+
+// 只认空行边界：一帧可能跨多个 chunk，也可能一个 chunk 里有多帧
+const blocks = buffer.split(/\r?\n\r?\n/);
+buffer = blocks.pop();          // 最后一段不完整，留着
+
+for (const block of blocks) {
+    const data = block
+        .split(/\r?\n/)
+        .filter(line =&gt; line.startsWith("data:"))
+        .map(line =&gt; line.slice(5).trimStart())
+        .join("\n");
+
+    if (data) emit("data", data);
+}</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li><b>先缓冲再切</b>，不能“读到什么就 parse 什么”。半帧 <code>{"te</code> 解析必炸。</li>
+    <li><b>只收 <code>data:</code></b>。注释、<code>event:</code>、<code>id:</code> 都不进业务——这也是 Coze 必须服务端解析的原因。</li>
+    <li><b>结束要冲刷</b>：流结束时 <code>buffer</code> 里若还有不带空行的尾帧，得补发一次，否则最后一小段文本会丢。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>语义：三个状态，一个槽位表</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">streamHandler.js（结构示意）</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const state = { content: "", tool_calls: [] };
+const slots = new Map();          // index -&gt; tool_call 槽位
+
+// 文本
+if (delta.content) {
+    state.content += delta.content;
+    logback(delta.content);       // 回调给的是增量
+}
+
+// 工具：首片建槽，后续只追加 arguments
+for (const part of delta.tool_calls ?? []) {
+    const slot = slots.get(part.index) ?? {
+        index: part.index,
+        function: { name: "", arguments: "" }
+    };
+    if (part.id) slot.id = part.id;
+    if (part.function?.name) slot.function.name = part.function.name;
+    slot.function.arguments += part.function?.arguments ?? "";
+    slots.set(part.index, slot);
+}
+
+// finish_reason 落定后，才把 slots 转成 state.tool_calls</pre></div>
+</div>
+  <p style="margin-top:14px"><b>为什么按 <code>index</code></b> 而不是 <code>id</code>：只有首片带 <code>id</code>，后续片什么都没有；<code>index</code> 是唯一始终存在的定位键。归并完仍保留 <code>index</code>，方便调试。</p>
+  <p><code>arguments</code> 始终按字符串拼，<b>不在这里 parse</b>。解析失败要由调用方（<code>Agent</code> 的 <code>callFuns</code>）兜成一条错误结果，而不是让整个流崩掉。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>思考：两种来源，一个出口</h2></div>
+  <div class="prose">
+  <p>推理内容有两种到达方式：字段 <code>reasoning_content</code>（或 <code>reasoning</code>），或正文里的 <code>&lt;think&gt;…&lt;/think&gt;</code> 标签。两者都归 <code>reasoning.js</code> 处理，最终只走 <code>thinkback</code> 一个回调。</p>
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>情况</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td>字段增量</td><td>直接 <code>thinkback(delta)</code>，不并入 <code>content</code></td></tr>
+    <tr><td>标签完整</td><td>剥离标签，标签内文本走 <code>thinkback</code></td></tr>
+    <tr><td>标签被切断（<code>&lt;thi</code> 跨 chunk）</td><td>先缓冲，等下一片凑齐再判断；流结束时冲刷残留</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">这里最容易被忽略的是“标签可能永远凑不齐”。所以 <code>end</code> 时必须调一次 flush，把缓冲当普通文本吐出——否则最后几个字会静默消失。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>失败路径：只 settle 一次</h2></div>
+  <div class="prose">
+  <p><code>completions</code> 返回的是手写 Promise，不是 <code>async</code> 函数。所有失败都必须走同一个 <code>fail</code>，并且用 <code>settled</code> 标记保证只结算一次：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">completions.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>let settled = false;
+
+function fail(error) {
+    if (settled) return;
+    settled = true;
+    reject(error);
+}
+
+res.on("http-error", info =&gt; { httpError = info; });
+res.on("error", fail);
+// data 里 JSON.parse 失败，也走 fail——不是 try 一下继续</pre></div>
+</div>
+  <p style="margin-top:14px"><b>为什么不用 <code>async</code></b>：流式回调里发生的错误无法自然冒泡到外层 <code>await</code>，只能靠显式 <code>reject</code>。手写 Promise + 单次结算，是这里唯一能保证“不悬挂、不重复”的写法。</p>
+  <p>取消则走 <code>AbortError</code> 分支：<code>signal</code> 透传到 <code>fetch</code>，底层 abort 后 <code>error</code> 事件触发，最终还是同一个 <code>fail</code>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>从哪里开始读</h2></div>
+  <div class="prose">
+  <ol>
+    <li><code>packages/fetch/src/fetch.js</code>：入口，看它怎么选 adapter、怎么挂事件。</li>
+    <li><code>fetch/src/response.js</code>：切帧与 SSE 判断，全部缓冲逻辑在这里。</li>
+    <li><code>model/src/completions.js</code>：请求拼装与 settle 控制。</li>
+    <li><code>model/src/streamHandler.js</code>：<code>delta</code> 与 <code>tool_calls</code> 的唯一处理点。</li>
+    <li><code>model/src/reasoning.js</code>：<code>&lt;think&gt;</code> 状态机。</li>
+  </ol>
+  <p style="margin-top:14px">下一段进入服务端：谁在反复调 <code>completions</code>，工具结果又怎么变成下一条 <code>tool</code> 消息。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}read/index.html"><span class="dir">← 上一页</span><span class="name">源码导读</span></a>
+<a class="next" href="{{base}}read/agent.html"><span class="dir">下一页 →</span><span class="name">循环与桥接</span></a>
+  </nav>

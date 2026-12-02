@@ -29,32 +29,58 @@ apis/
 │   └── scripts.html       页面底部脚本（着色库 + 交互）
 ├── agent/               站内助手的源码与打包脚本（产物进 docs/assets/agent/）
 └── pages/               每个页面只有自己的正文
-    guide/start.html                        → docs/guide/start.html        跑起示例
-    guide/zero-dep.html                     → docs/guide/zero-dep.html     一个包都不用
-    guide/model.html                        → docs/guide/model.html        接真实模型
-    guide/tool.html                         → docs/guide/tool.html         让模型做事
-    guide/core.html                         → docs/guide/core.html         装框架
-    guide/ui.html                           → docs/guide/ui.html           换界面
-    index.html                              → docs/index.html              总览
-    packages/fetch.html                     → docs/packages/fetch.html
-    packages/model.html                     → docs/packages/model.html
+    guide/agent-ai-sdk.html                 → docs/guide/agent-ai-sdk.html
+    guide/agent-any-language.html           → docs/guide/agent-any-language.html
+    guide/agent-auipage.html                → docs/guide/agent-auipage.html
+    guide/agent-coze.html                   → docs/guide/agent-coze.html
+    guide/agent-crewai.html                 → docs/guide/agent-crewai.html
+    guide/agent-custom.html                 → docs/guide/agent-custom.html
+    guide/agent-frontend.html               → docs/guide/agent-frontend.html
+    guide/agent-langchain.html              → docs/guide/agent-langchain.html
+    guide/agent-mastra.html                 → docs/guide/agent-mastra.html
+    guide/agent-matrix.html                 → docs/guide/agent-matrix.html
+    guide/agent-openai.html                 → docs/guide/agent-openai.html
+    guide/agent-pi.html                     → docs/guide/agent-pi.html
+    guide/agent-platform.html               → docs/guide/agent-platform.html
+    guide/compose.html                      → docs/guide/compose.html
+    guide/core.html                         → docs/guide/core.html
+    guide/fetch.html                        → docs/guide/fetch.html
+    guide/install.html                      → docs/guide/install.html
+    guide/model.html                        → docs/guide/model.html
+    guide/pipeline.html                     → docs/guide/pipeline.html
+    guide/ports.html                        → docs/guide/ports.html
+    guide/protocol.html                     → docs/guide/protocol.html
+    guide/start.html                        → docs/guide/start.html
+    guide/tool.html                         → docs/guide/tool.html
+    guide/tools-backend.html                → docs/guide/tools-backend.html
+    guide/tools-bridge.html                 → docs/guide/tools-bridge.html
+    guide/tools-frontend.html               → docs/guide/tools-frontend.html
+    guide/ui.html                           → docs/guide/ui.html
+    index.html                              → docs/index.html
     packages/agent.html                     → docs/packages/agent.html
-    packages/core.html                      → docs/packages/core.html      核心层概览
     packages/core-auipage.html              → docs/packages/core-auipage.html
     packages/core-ports.html                → docs/packages/core-ports.html
     packages/core-utils.html                → docs/packages/core-utils.html
-    read/index.html                          → docs/read/index.html         导读
+    packages/fetch.html                     → docs/packages/fetch.html
+    packages/index.html                     → docs/packages/index.html
+    packages/model.html                     → docs/packages/model.html
+    packages/types.html                     → docs/packages/types.html
+    read/agent.html                         → docs/read/agent.html
+    read/core.html                          → docs/read/core.html
+    read/index.html                         → docs/read/index.html
+    read/stream.html                        → docs/read/stream.html
 ```
 
-## 教程的固定结构
+## 教程的组织结构
 
-`guide/` 下每一章都按同一顺序写，保证“可以随时停下”：
+`guide/` 不是一条线性的“从零手写”教程，而是四层：
 
-1. **场景**：这一章要做出什么，为什么上一章不够；
-2. **最小可跑代码**：能直接复制运行，不依赖整条链路；
-3. **装包版 / 手写版对照**：装包解决的是哪几件具体的事；
-4. **“这一步你完全可以自己做”**：替代方案与什么时候不必用它；
-5. **下一步**：只链到下一章。
+1. **上手**：`start`、`install`、`pipeline`、`fetch`、`model`、`tool`、`core`、`ports`、`ui`、`compose`；
+2. **智能体对接**：`agent-matrix` 总表 + `agent-custom`、`agent-auipage`、`agent-mastra`、`agent-langchain`（含 LangGraph / DeepAgent）、`agent-pi`、`agent-ai-sdk`、`agent-openai`、`agent-crewai`、`agent-coze`、`agent-platform`、`agent-any-language`、`agent-frontend`；
+3. **工具契约**：`protocol`、`tools-backend`、`tools-frontend`、`tools-bridge`；
+4. **参考与源码**：`packages/*` 讲签名与边界，`read/*` 讲实现。
+
+每个上手页尽量保持“场景 → 最小可跑 → 装包版 / 手写版 → 可以自己做什么 → 下一步”的顺序；智能体对接页则统一按“框架是什么 → 服务端要满足什么 → auipage 怎么接 → 最小代码 → 常见坑”组织。新增页不强制套模板，但同一组内要保持一致。
 
 ## 改东西时去哪儿
 
@@ -74,7 +100,7 @@ apis/
 ## 命令
 
 ```bash
-npm run docs                      # 生成 docs/
+npm run docs:build                # 生成 docs/
 npm run docs:dev                  # 生成 + 本地预览：http://localhost:20001/docs/ （改 apis 自动重建）
 node apis/build.mjs --check       # 只检查站内死链与孤立页，不动文件
 ```
@@ -121,10 +147,10 @@ node apis/build.mjs --check       # 只检查站内死链与孤立页，不动�
 
 ## 源码片段（{{src}}）
 
-`read/` 这一组要求“文档里贴的就是源码里跑的”，所以代码块从源文件抽，不手抄：
+`read/` 里需要与源码严格同步的关键代码块从源文件抽，不手抄：
 
 ```html
-{{src packages/core/src/AuiPage.js#send-loop}}
+{{src packages/agent/src/runConversation.js#loop}}
 ```
 
 - 源文件里用 `// #doc:标记` 开始、`// #end` 结束，把要展示的那一段夹在中间。
@@ -145,8 +171,8 @@ node apis/build.mjs --check       # 只检查站内死链与孤立页，不动�
 ## 代码着色
 
 代码块的语言从 `.code-head .file` 的文件名推断：`.js/.ts/.mjs` 走 `javascript`，`.html` 走 `html`，
-`.css`、`.json`、`.py`、`.sh`，`terminal` 走 `shell`。流程图、目录树这类不是代码的块，文件名不带扩展名，
-自然保持原样。
+`.css`、`.json`、`.py`、`.sh`，`terminal` 走 `shell`。目录树仍放在无扩展名的代码块里，方便复制；
+但**结构图不要手写 ASCII**：时序图用 `<figure class="seq-figure">`，依赖方向用 `.dep-figure`，循环用 `.cycle-figure`。
 
 着色由 [`@oipage/shader`](https://gitee.com/oi-contrib/oipage-shader) 完成：
 
@@ -172,7 +198,7 @@ node apis/build.mjs --check       # 只检查站内死链与孤立页，不动�
 
 ## 发布前检查
 
-1. `npm run docs` 重新生成，`docs/` 的改动一并提交；
+1. `npm run docs:build` 重新生成，`docs/` 的改动一并提交；
 2. `node apis/build.mjs --check` 必须通过；
 3. 根 README 与各包 README 里的链接、示例代码，是否仍与当前 API 一致；
 4. README 里的文档链接必须是发布地址 `https://handless-ui.github.io/auipage/...`，不要写 `./docs/*.html`；
@@ -226,7 +252,7 @@ apis/agent/
   不会中断循环。真实模型只挂载文档工具，不会出现“假失败”。
 - **首访与隐私**：首次打开显示三步引导和六条可点建议；所有配置与会话只存本机 `localStorage`，
   设置页底部说明数据去向，并提供两段式「清除全部本地数据」。
-  脚本没命中的问题会走本地检索：把 23 页正文切成 129 个小节，按中文 bigram + BM25 变体打分，
+  脚本没命中的问题会走本地检索：把 39 页正文切成 237 个小节，按中文 bigram + BM25 变体打分，
   取前 3–5 处原文句子拼成约 350 字的摘录式回答，末尾附可展开的「命中 n 处 · m 篇」清单与原文锚点链接；
   检索不到就明说，不给编造答案。索引随 `node apis/build.mjs` 自动重建。
   适合没配模型的人先体验；回答带「演示模式 · 不联网」状态条与须知。
@@ -244,11 +270,10 @@ apis/agent/
 ### 命令
 
 ```bash
-npm run docs:agent                # 只重打助手：docs/assets/agent/app.js
-node apis/agent/build.mjs         # 同上
+node apis/agent/build.mjs         # 只重打助手：docs/assets/agent/app.js
 ```
 
-`npm run docs` / `npm run docs:dev` 已经先打助手再生成页面，改完 `apis/agent/src` 直接跑一次即可；
+`npm run docs:build` / `npm run docs:dev` 已经先打助手再生成页面，改完 `apis/agent/src` 直接跑一次即可；
 `apis/build.mjs` 算 `?v=` 指纹时会把 `app.js` / `app.css` / `boot.js` 一起算进去。
 
 本地预览助手必须走 http（`file://` 下 `fetch` 拉 `app.js` 会被浏览器拦）。

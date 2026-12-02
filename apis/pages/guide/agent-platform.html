@@ -1,0 +1,179 @@
+<!--meta {"title": "平台型接入 · auipage 文档", "desc": "Dify、FastGPT、百炼、OpenAI 兼容接口的流式差异、服务端降级适配与能力边界：多数平台没有前端工具。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>其他平台</span></div>
+<h1><em>Guide · 对接</em>Dify、FastGPT、百炼与兼容接口</h1>
+<p class="lede">智能体已经在平台上时，页面不需要它的编排能力，只需要一条 SSE。难点不在接，而在接受“工具与历史都在平台侧”。</p>
+<div class="badges"><span class="badge hi">平台</span><span class="badge">SSE 降级</span><span class="badge">文本为主</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>四类入口</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>平台</th><th>入口</th><th>鉴权</th><th>流形态</th></tr></thead>
+  <tbody>
+    <tr><td>Dify</td><td><code>POST /v1/chat-messages</code></td><td><code>Bearer app-…</code></td><td><code>event: message</code> + JSON <code>answer</code></td></tr>
+    <tr><td>FastGPT</td><td><code>POST /api/v1/chat/completions</code></td><td><code>Bearer fastgpt-…</code></td><td>OpenAI 兼容 chunk</td></tr>
+    <tr><td>百炼应用</td><td>应用调用接口</td><td><code>Bearer sk-…</code></td><td>平台 SSE / OpenAI 兼容模式</td></tr>
+    <tr><td>任意 OpenAI 兼容</td><td><code>POST /v1/chat/completions</code></td><td><code>Bearer key</code></td><td>标准 delta</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">这四类都能收敛成“文本增量 + 结束”，差别只在解析。统一策略：<b>服务端解析平台格式，页面只收我们的四类片段</b>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>能力边界：先接受降级</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>能力</th><th>Dify</th><th>FastGPT</th><th>兼容接口</th></tr></thead>
+  <tbody>
+    <tr><td>文本增量</td><td>✅</td><td>✅</td><td>✅</td></tr>
+    <tr><td>思维链</td><td>部分（<code>agent_thought</code>）</td><td>看模型</td><td>看模型</td></tr>
+    <tr><td>工具事件</td><td>平台内部，不逐条透出</td><td>平台内部</td><td>无</td></tr>
+    <tr><td>前端工具</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>会话历史</td><td><code>conversation_id</code></td><td>平台会话</td><td>自己传 messages</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">如果产品必须让页面执行工具（读页面状态、弹窗确认），平台型接法不成立，回到 16–22 的服务端框架。平台型适合“智能体已经调好，只想嵌进页面”。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>Dify：解析 event + answer</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">dify.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>async function streamDify(query: string, conversationId: string, ms: MessageStream) {
+    const response = await fetch(DIFY_BASE + "/v1/chat-messages", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + process.env.DIFY_APP_KEY,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            inputs: {},
+            query,
+            response_mode: "streaming",
+            conversation_id: conversationId || "",
+            user: "auipage-user"
+        })
+    });
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let index;
+        while ((index = buffer.indexOf("\n\n")) !== -1) {
+            const block = buffer.slice(0, index);
+            buffer = buffer.slice(index + 2);
+
+            const dataLine = block.split("\n").find((l) =&gt; l.startsWith("data:"));
+            if (!dataLine) continue;
+            const data = JSON.parse(dataLine.slice(5).trim());
+
+            if (data.event === "message" &amp;&amp; data.answer) {
+                ms.send({ type: "text", text: data.answer });
+            }
+            if (data.event === "message_end") {
+                // 可在这里把 data.conversation_id 回传给页面保存
+                return;
+            }
+            if (data.event === "error") {
+                ms.send({ type: "text", text: "平台错误：" + (data.message || "unknown") });
+            }
+        }
+    }
+}</pre></div>
+</div>
+  <p style="margin-top:14px">Dify 的 <code>answer</code> 本身就是增量，不要按句子再切。它的工具调用在平台内部完成，不会逐条给到页面；想显示“正在调用知识库”，只能靠 <code>agent_thought</code> 事件做近似提示。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>OpenAI 兼容：一套解析吃三家</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">openai-compatible.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>async function streamCompatible(
+    url: string,
+    key: string,
+    model: string,
+    messages: any[],
+    ms: MessageStream
+) {
+    const response = await fetch(url + "/chat/completions", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + key,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ model, messages, stream: true })
+    });
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let index;
+        while ((index = buffer.indexOf("\n\n")) !== -1) {
+            const block = buffer.slice(0, index);
+            buffer = buffer.slice(index + 2);
+
+            const line = block.split("\n").find((l) =&gt; l.startsWith("data:"));
+            if (!line) continue;
+            const raw = line.slice(5).trim();
+            if (raw === "[DONE]") return;
+
+            const chunk = JSON.parse(raw);
+            const text = chunk.choices?.[0]?.delta?.content;
+            if (text) ms.send({ type: "text", text });
+        }
+    }
+}</pre></div>
+</div>
+  <p style="margin-top:14px">FastGPT 的 <code>detail:false</code>、百炼的兼容模式、vLLM、OneAPI 都能走这套。模型名、路径前缀不同，解析逻辑不变；遇到 <code>[DONE]</code> 一定要 <code>return</code>，否则会继续解析空块。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>历史与会话</h2></div>
+  <div class="prose">
+  <p>平台型有两种历史策略，不能同时用：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>策略</th><th>做法</th><th>风险</th></tr></thead>
+  <tbody>
+    <tr><td>平台托管</td><td>只传 <code>query</code> + <code>conversation_id</code>，不传历史</td><td>页面历史与平台不一致，删除会话要同步两边</td></tr>
+    <tr><td>页面托管</td><td>把 <code>toModelMessages</code> 的结果拼成一段 prompt 传入</td><td>平台仍可能按自己的会话再叠一层，导致重复上下文</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">推荐平台托管：页面只保存 <code>conversation_id</code> 用于续聊；页面展示的历史只用于 UI，不回灌模型。要“删除会话”，调平台的会话删除接口，而不是只删本地。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>坑与验收</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>把平台事件名当协议</b>：Dify 的 <code>message</code> / <code>message_end</code> 不能直接给页面，必须转成 <code>text</code> / 结束。</li>
+    <li><b>重复正文</b>：Dify 的 <code>message_end</code> 可能带完整 answer；只取 <code>message</code> 增量。</li>
+    <li><b>key 进页面</b>：平台 key 权限通常很大，必须服务端代理。</li>
+    <li><b>工具卡片永远 pending</b>：平台不透出工具事件，别在页面注册同名前端工具等它回调——永远不会来。</li>
+  </ul>
+  <p>验收：纯文本流、会话续聊、平台报错三条；页面只看到四类片段，且没有“永远 pending”的卡片。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-coze.html"><span class="dir">← 上一页</span><span class="name">Coze</span></a>
+<a class="next" href="{{base}}guide/agent-any-language.html"><span class="dir">下一页 →</span><span class="name">多语言服务端</span></a>
+  </nav>

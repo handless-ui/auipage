@@ -1,10 +1,10 @@
 <!--meta {"title": "AuiPage · auipage 文档", "desc": "AuiPage 的构造、实例属性、sendMessage 流程、工具调用时序、会话操作与任务生命周期事件。", "section": "packages", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>参考</span><span class="sep">/</span><span>AuiPage</span></div>
-<h1><em>Package 12</em>AuiPage</h1>
+<h1><em>Reference 33</em>AuiPage</h1>
 <p class="lede"><code>AuiPage</code> 是 <code>@auipage/core</code> 的入口类，把 Adapter（数据侧）和 Runtime（UI 侧）粘合起来，维护当前会话、消息历史与流式对话状态。</p>
 <div class="badges"><span class="badge">AuiPage</span><span class="badge">sendMessage</span><span class="badge">task:start / task:end</span></div></div>
 
-<section class="block">
+<section class="block" id="aui-page">
   <div class="block-head"><span class="idx">01</span><h2>构造</h2></div>
   <div class="prose">
   <div class="code">
@@ -58,12 +58,12 @@ const page = new AuiPage({
   <div class="code">
   <div class="code-head"><span class="file">flow</span><button data-copy="">复制</button></div>
   <div class="code-body"><pre>1. 把 message.content 逐段交给 runtime.ChatContent.append 渲染
-2. 调用 adapter.ChatTransport.run({ messages: [message], context: { history, tools } })
-   —— 返回值需为 AsyncGenerator，假值则直接中止
-3. 逐个消费流片段：text / thinking / loading 增量拼接，
+2. 调用 adapter.ChatTransport.run({ messages: [message], context: { history, tools, signal } })
+   —— 返回值需为 AsyncGenerator；返回空值 / 非生成器时以 "ChatTransport.run() 返回空值" reject
+3. 逐个消费流片段：同类型文本增量累积，类型切换时把上一段收进消息，
    tool-call 走工具流程，未知类型忽略
-4. 流结束后合并相邻同角色片段；没有当前会话时调 ThreadList.new()
-   （返回假值则中止本轮），再 ThreadList.append 并激活新会话
+4. 没有当前会话时调 ThreadList.new()（返回假值则抛 "新建会话失败"，
+   本轮最终以 error 收尾），再 ThreadList.append 并激活新会话
 5. 消息追加到 currentMessages，await MessageHistory.append() 落库；失败则本轮以 error 收尾</pre></div>
 </div>
   <p style="margin-top:14px">任一环节抛错（适配器 <code>run</code> 同步抛出、流片段处理失败、入库失败）都会把 <code>isExecuting</code> 复位、
@@ -134,7 +134,7 @@ page.on("task:end", ({ status, by, displayed }) =&gt; {
   <div class="table-wrap" style="margin-top:14px"><table class="spec wide">
   <thead><tr><th>status</th><th>何时出现</th><th>入库标记</th><th>sendMessage</th><th>界面</th></tr></thead>
   <tbody>
-    <tr><td><code>complete</code></td><td>模型流自然结束</td><td><code>complete</code></td><td>resolve</td><td>保留</td></tr>
+    <tr><td><code>complete</code></td><td>模型流自然结束</td><td><b>通常省略</b>（不写 <code>status</code>，读侧按正常组处理）</td><td>resolve</td><td>保留</td></tr>
     <tr><td><code>stopped</code></td><td><code>stop()</code>，含工具里调用</td><td><code>stopped</code></td><td>resolve</td><td>保留</td></tr>
     <tr><td><code>cancelled</code></td><td><code>cancel()</code>，含工具里调用</td><td><code>cancelled</code></td><td>reject <code>"已取消"</code></td><td>按 <code>displayed</code> 决定</td></tr>
     <tr><td><code>error</code></td><td>流式抛错或入库失败</td><td>不写</td><td>reject 错误对象</td><td>保留错误态</td></tr>
@@ -163,7 +163,7 @@ page.on("task:end", ({ status, by, displayed }) =&gt; {
   <thead><tr><th>要点</th><th>说明</th></tr></thead>
   <tbody>
     <tr><td>中断底层请求</td><td><code>run</code> 拿到的 <code>context.signal</code> 会被 abort，适配器把它透传给 HTTP / 模型请求即可立即停下；不接也能收，只是底层请求会跑完</td></tr>
-    <tr><td>入库标记</td><td>stopped / cancelled 都照常写入 <code>MessageHistory.append</code>，消息组带对应的 <code>status</code>；存、丢、或换成自己的标记，由 adapter 自己定</td></tr>
+    <tr><td>入库标记</td><td><code>_finalize</code> 只给 <code>stopped</code> / <code>cancelled</code> 写 <code>status</code>；正常 <code>complete</code> 不写，历史组按“无 status = 正常组”处理。是否真正落库由 adapter 决定</td></tr>
     <tr><td><code>displayed</code> 结构</td><td><code>[{ index, role, part }]</code>，<code>part</code> 就是交给 <code>append</code> 的那个片段引用，可直接做 <code>WeakMap</code> 的键找回节点（仅 cancelled 提供）</td></tr>
     <tr><td>兜底收尾</td><td>适配器无视 <code>signal</code> 且分片不再返回时，<code>stopTimeout</code>（默认 5000ms）到点强制收尾，页面不会停在执行中</td></tr>
     <tr><td>立即可继续</td><td><code>isExecuting</code> 同步复位，收完可以马上发下一条</td></tr>
@@ -201,14 +201,15 @@ page.on("task:end", ({ status, by, displayed }) =&gt; {
 </table></div>
   <div class="code" style="margin-top:14px">
   <div class="code-head"><span class="file">events.js</span><button data-copy="">复制</button></div>
-  <div class="code-body"><pre>const off = page.on("task:end", payload =&gt; {
+  <div class="code-body"><pre>const handler = payload =&gt; {
     if (payload.status === "complete") showRecommendedQuestions();
-});
+};
+page.on("task:end", handler);
 
-page.off("task:end", off);   // 不再需要时</pre></div>
+page.off("task:end", handler);   // 不再需要时，必须回传同一个函数引用</pre></div>
 </div>
   <p style="margin-top:14px">同名事件可注册多个 handler，按注册顺序串行触发；handler 内抛错会被吞掉，不影响 <code>sendMessage</code> 主流程与 Promise 状态；
-  <code>on / off</code> 均链式返回 <code>AuiPage</code> 实例。</p>
+  <code>on / off</code> 都返回 <code>AuiPage</code> 实例，便于链式调用；<code>on</code> 返回的不是取消函数，别把返回值直接传给 <code>off</code>。</p>
   <div class="code" style="margin-top:14px">
   <div class="code-head"><span class="file">payload.ts</span><button data-copy="">复制</button></div>
   <div class="code-body"><pre>type TaskLifecyclePayload = {
@@ -228,7 +229,7 @@ type TaskEndPayload = TaskLifecyclePayload &amp; {
     displayed?: Array<{
         index: number;                          // 显示顺序，从 0 开始
         role: string;                           // 该条目所属消息的角色
-        part: ChatContentPart;                  // 交给 append 的原始片段引用
+        part: ContentPart;                      // 交给 append 的原始片段引用
     }>;
 };</pre></div>
 </div>
@@ -267,7 +268,11 @@ type ChatContentMessage = {
 };
 
 // MessageHistory.load() 的返回单元，通常含一轮 user + assistant
-type HistoryMessageGroup = { messages: ChatContentMessage[] };
+// status 只在 stopped / cancelled 时由 AuiPage 写入；正常 complete 通常没有这个字段
+type HistoryMessageGroup = {
+    messages: ChatContentMessage[],
+    status?: "stopped" | "cancelled"
+};
 
 // ThreadList.new() 返回的会话对象，至少含 threadId
 type Thread = { threadId: string, title?: string };</pre></div>
@@ -278,6 +283,6 @@ type Thread = { threadId: string, title?: string };</pre></div>
 </section>
 
 <nav class="pager">
-<a href="{{base}}packages/core.html"><span class="dir">← 上一页</span><span class="name">@auipage/core</span></a>
+<a href="{{base}}packages/agent.html"><span class="dir">← 上一页</span><span class="name">@auipage/agent</span></a>
 <a class="next" href="{{base}}packages/core-ports.html"><span class="dir">下一页 →</span><span class="name">Adapter 与 Runtime</span></a>
   </nav>

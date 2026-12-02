@@ -1,0 +1,263 @@
+<!--meta {"title": "LangChain 家族接入 · auipage 文档", "desc": "LangChain、LangGraph、DeepAgent 共用 LangGraph 底座：一套 streamEvents 映射、createAgent/tool、StateGraph/interrupt、createDeepAgent 子智能体归属与版本坑。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>LangChain 家族</span></div>
+<h1><em>Guide · 对接</em>LangChain、LangGraph、DeepAgent</h1>
+<p class="lede">三者不是三个平行框架：LangChain 提供模型与工具抽象，LangGraph 提供图运行时，DeepAgent 是架在 LangGraph 上的“深任务”封装。所以它们共用一套 <code>streamEvents</code> 适配器。</p>
+<div class="badges"><span class="badge hi">Node / TS</span><span class="badge">streamEvents</span><span class="badge">核对 2026-12</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>三者关系</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>层</th><th>负责</th><th>你什么时候用它</th></tr></thead>
+  <tbody>
+    <tr><td><b>LangChain</b></td><td>模型、消息、工具（<code>tool()</code>）、<code>createAgent</code></td><td>单 Agent + 工具，不需要图</td></tr>
+    <tr><td><b>LangGraph</b></td><td><code>StateGraph</code>、检查点、<code>interrupt</code>、流模式</td><td>多节点、条件边、人工确认、断点恢复</td></tr>
+    <tr><td><b>DeepAgent</b></td><td>在 LangGraph 上封装规划、文件系统、子智能体</td><td>长任务、可委派给多个子 Agent</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><code>createAgent</code> 返回的就是一个编译好的 LangGraph graph；<code>createDeepAgent</code> 也是。所以下面这套 <code>streamEvents</code> 适配器对三者都成立，只是事件里多了子图命名空间。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>共同底座：streamEvents 映射</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>v2 事件</th><th>关键字段</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td><code>on_chat_model_stream</code></td><td><code>data.chunk.content</code></td><td><code>text</code>（增量）</td></tr>
+    <tr><td><code>on_tool_start</code></td><td><code>run_id</code> / <code>name</code> / <code>data.input</code></td><td><code>tool-call · pending · backend</code></td></tr>
+    <tr><td><code>on_tool_end</code></td><td><code>run_id</code> / <code>name</code> / <code>data.output</code></td><td><code>tool-call · success</code></td></tr>
+    <tr><td><code>on_tool_error</code></td><td><code>run_id</code> / <code>name</code> / <code>data.error</code></td><td><code>tool-call · error</code></td></tr>
+    <tr><td><code>on_chain_end</code>（根）</td><td><code>data.output</code></td><td>结束，调 <code>ms.end()</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">v2 事件是 LangGraph 的稳定投影，v3 改成了 <code>stream.messages</code> / <code>stream.toolCalls</code> 的迭代器。写适配器优先用 v2；升级到 v3 时只换取数方式，映射不变。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>一套适配器管三个框架</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">langgraph-transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { MessageStream } from "@auipage/core";
+
+// graph 可以是 createAgent / StateGraph.compile() / createDeepAgent 的返回值
+export async function pipeGraph(
+    graph: any,
+    input: any,
+    ms: MessageStream,
+    threadId: string,
+    signal?: AbortSignal
+) {
+    const stream = await graph.streamEvents(input, {
+        version: "v2",
+        configurable: { thread_id: threadId },
+        signal
+    });
+
+    // 前端工具由桥接层发事件；LangChain 的 streamEvents 跳过同名工具
+    const BRIDGE_TOOLS = new Set(["showPlan"]);
+
+    for await (const ev of stream) {
+        switch (ev.event) {
+            case "on_chat_model_stream": {
+                const content = ev.data?.chunk?.content;
+                const text = typeof content === "string" ? content : "";
+                if (text) ms.send({ type: "text", text });
+                break;
+            }
+
+            case "on_tool_start":
+                if (BRIDGE_TOOLS.has(ev.name)) break;
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: ev.run_id,
+                    name: ev.name,
+                    caller: "backend",
+                    args: ev.data?.input ?? {}
+                });
+                break;
+
+            case "on_tool_end":
+                if (BRIDGE_TOOLS.has(ev.name)) break;
+                ms.send({
+                    type: "tool-call", status: "success",
+                    id: ev.run_id,
+                    name: ev.name,
+                    caller: "backend",
+                    args: ev.data?.input ?? {},
+                    result: ev.data?.output
+                });
+                break;
+
+            case "on_tool_error":
+                if (BRIDGE_TOOLS.has(ev.name)) break;
+                ms.send({
+                    type: "tool-call", status: "error",
+                    id: ev.run_id,
+                    name: ev.name,
+                    caller: "backend",
+                    args: ev.data?.input ?? {},
+                    result: String(ev.data?.error)
+                });
+                break;
+        }
+    }
+}</pre></div>
+</div>
+  <div class="note" style="margin-top:14px"><b>推理内容不在 content 里</b>：多数 Chat 模型把思维链放在 <code>chunk.additional_kwargs.reasoning_content</code>，上表只取 <code>content</code>。要显示 thinking，就在这里多读一个字段并发 <code>type:"thinking"</code>。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>LangChain：createAgent + tool</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">agent.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createAgent } from "langchain";
+import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+
+const readFile = tool(
+    async ({ path }) =&gt; fs.readFile(path, "utf8"),
+    {
+        name: "readFile",
+        description: "读取项目内文本文件",
+        schema: z.object({ path: z.string() })
+    }
+);
+
+export const agent = createAgent({
+    model: "openai:gpt-4o-mini", // 或ChatOpenAI 实例
+    tools: [readFile],
+    systemPrompt: "你是文档助手。"
+});</pre></div>
+</div>
+  <p style="margin-top:14px">接入时不用自己循环：<code>createAgent</code> 已经把“模型 → 工具 → 模型”编成图。你只需要 <code>pipeGraph(agent, { messages }, ms, threadId)</code>。</p>
+  <p style="margin-top:14px"><b>只借 execute 加一个前端工具</b>：LangChain 用 <code>tool(fn, { name, description, schema })</code>，把桥接的 <code>execute</code> 放进 <code>fn</code> 即可。LangChain 的 <code>streamEvents</code> 自己会发 <code>on_tool_start/end</code>，所以适配器要按工具名跳过 <code>showPlan</code>，桥接层是唯一事件源。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+import { createBridge, createClientTool } from "./bridge"; // 第 28 页
+
+const bridge = createBridge((event) =&gt; ms.send(event));
+// showPlanDescription 是第 28 页里的 ToolDescription
+const showPlanClient = createClientTool(showPlanDescription, bridge);
+
+export const showPlan = tool(
+    async (input) =&gt; showPlanClient.execute(input),
+    {
+        name: "showPlan",
+        description: "在页面上展示计划并等待确认",
+        schema: z.object({ content: z.string() })
+    }
+);</pre></div>
+</div>
+  <p style="margin-top:14px">完整实现见 <a href="{{base}}guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a>；后端工具不要包桥接，交给 LangChain 自己的工具事件。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>LangGraph：图与 interrupt</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">graph.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { StateGraph, MessagesAnnotation, Command, interrupt } from "@langchain/langgraph";
+import { ChatOpenAI } from "@langchain/openai";
+import { ToolNode } from "@langchain/langgraph/prebuilt";
+
+const model = new ChatOpenAI({ model: "gpt-4o-mini" }).bindTools([readFile]);
+
+async function agentNode(state: typeof MessagesAnnotation.State) {
+    const reply = await model.invoke(state.messages);
+    return { messages: [reply] };
+}
+
+function route(state: typeof MessagesAnnotation.State) {
+    const last = state.messages.at(-1);
+    return last?.tool_calls?.length ? "tools" : "__end__";
+}
+
+// 需要人工确认的节点
+function approvalNode(state: typeof MessagesAnnotation.State) {
+    const decision = interrupt({ question: "是否继续执行？", plan: "..." });
+    return { messages: [{ role: "user", content: "用户选择：" + decision }] };
+}
+
+export const graph = new StateGraph(MessagesAnnotation)
+    .addNode("agent", agentNode)
+    .addNode("tools", new ToolNode([readFile]))
+    .addNode("approval", approvalNode)
+    .addEdge("__start__", "agent")
+    .addConditionalEdges("agent", route, { tools: "tools", __end__: "__end__" })
+    .addEdge("tools", "approval")   // 每次工具执行后都停一次，等用户确认
+    .addEdge("approval", "agent")
+    .compile({ checkpointer }); // checkpointer 才能暂停后恢复</pre></div>
+</div>
+  <p style="margin-top:14px">调用 <code>interrupt</code> 时，<code>streamEvents</code> 会产出 <code>__interrupt__</code>，图停在检查点。页面确认后，用同一个 <code>thread_id</code> 再发一次 <code>new Command({ resume: "approve" })</code>，图从断点继续——这正好对应“前端工具”：pending 发出、等待回传、回传后继续。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">resume.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>// 第二次请求：不再传新消息，而是恢复
+await pipeGraph(graph, new Command({ resume: "approve" }), ms, threadId);</pre></div>
+</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>DeepAgent：子智能体往哪归</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">deep-agent.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createDeepAgent } from "deepagents";
+
+export const deepAgent = createDeepAgent({
+    model: "openai:gpt-4o-mini",
+    systemPrompt: "拆解任务，必要时委派给子智能体。",
+    tools: [readFile],
+    subagents: [
+        {
+            name: "researcher",
+            description: "查资料并给出结论",
+            prompt: "你只负责检索与归纳。",
+            tools: [searchDocs]
+        }
+    ]
+});</pre></div>
+</div>
+  <p style="margin-top:14px">DeepAgent 的正文与工具事件会从子图冒出来。要区分归属，用 <code>streamMode: "custom", subgraphs: true</code> 拿到带命名空间的事件；或者把每个子智能体调用包装成一个 <code>task</code> 工具卡片，用工具 id 关联它的输出。</p>
+  <div class="note" style="margin-top:14px"><b>协议没有 namespace 字段</b>：四类片段里没有“这是哪个子智能体说的”。当前最稳的做法是“一个 task 卡片包一个子智能体”，正文仍走主 <code>text</code> 流；不要为了归属去改 core，改了就不再框架无关。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>版本与坑</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>v1 与 v0</b>：LangChain v1 用 <code>createAgent</code>，v0 用 <code>createReactAgent</code>（在 LangGraph 包里）。两者都能 <code>streamEvents</code>，但初始化参数不同。</li>
+    <li><b><code>version: "v2"</code></b>：不传可能拿到旧事件或默认投影；显式写死，升级时再改。</li>
+    <li><b>工具输出不是字符串</b>：<code>data.output</code> 可能是 <code>ToolMessage</code>，直接塞进 <code>result</code> 页面渲染会得到 <code>[object Object]</code>；先取 <code>.content</code>。</li>
+    <li><b><code>thread_id</code></b> 必须稳定：断点恢复、interrupt 全靠它；每次请求换 uuid 等于每次从零开始。</li>
+    <li><b>DeepAgent 子图</b>：不开 <code>subgraphs</code> 时，子智能体的事件会被折叠，看起来像“没有调用”。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">08</span><h2>验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>LangChain：一次工具调用，卡片成功，正文不重复；</li>
+    <li>LangGraph：一次 <code>interrupt</code> 暂停，确认后恢复并继续回答；</li>
+    <li>DeepAgent：委派一次，能看到 task 卡片与子智能体结果；</li>
+    <li>停止：<code>signal</code> 传入后，服务端不再发起新模型请求。</li>
+  </ol>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-mastra.html"><span class="dir">← 上一页</span><span class="name">Mastra</span></a>
+<a class="next" href="{{base}}guide/agent-pi.html"><span class="dir">下一页 →</span><span class="name">Pi</span></a>
+  </nav>

@@ -1,10 +1,10 @@
 <!--meta {"title": "@auipage/agent · auipage 文档", "desc": "Agent 对话循环、工具编排与 CreateTool 前后端桥接。", "section": "packages", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>包</span><span class="sep">/</span><span>@auipage/agent</span></div>
-<h1><em>Package 10</em>@auipage/agent</h1>
+<h1><em>Reference 32</em>@auipage/agent</h1>
 <p class="lede">智能体对话循环：在 <code>@auipage/model</code> 之上处理多轮工具调用（模型要调工具 → 执行 → 结果回灌 → 继续生成），并提供 <code>CreateTool</code> 把服务端工具调用桥接到浏览器。</p>
-<div class="badges"><span class="badge">agent</span><span class="badge">0.2.0</span><span class="badge">CreateTool</span></div></div>
+<div class="badges"><span class="badge">agent</span><span class="badge">0.2.1</span><span class="badge">CreateTool</span></div></div>
 <div class="pkgbar">
-  <div><span class="k">版本</span><span class="v">0.2.0</span></div>
+  <div><span class="k">版本</span><span class="v">0.2.1</span></div>
   <div><span class="k">依赖</span><span class="v">@auipage/model</span></div>
   <div><span class="k">位置</span><span class="v">packages/agent</span></div>
 </div>
@@ -30,6 +30,18 @@ const answer = await agent.generate([
     { role: "user", content: "用一句话介绍 JavaScript" }
 ]);</pre></div>
 </div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>AgentOptions</th><th>类型</th><th>默认</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td><code>ModelConfig</code></td><td>必填</td><td>原样传给 <code>new Model()</code>；字段见 <a href="{{base}}packages/model.html">@auipage/model</a></td></tr>
+    <tr><td><code>systemPrompt</code></td><td><code>string</code></td><td><code>""</code></td><td>非空时作为首条 <code>system</code> 消息插入；<b>会原地修改传入的 messages 数组</b></td></tr>
+    <tr><td><code>tools</code></td><td><code>AgentTool[]</code></td><td><code>[]</code></td><td>每项必须含 <code>description</code> 与 <code>execute</code>；页面工具要先用 <code>CreateTool.create</code> 包装</td></tr>
+    <tr><td><code>stream</code></td><td><code>boolean</code></td><td><code>false</code></td><td>是否让每次模型请求走流式；开启后 <code>logback</code> / <code>thinkback</code> 才有增量回调</td></tr>
+    <tr><td><code>maxSteps</code></td><td><code>number</code></td><td><code>0</code></td><td>工具循环上限；<code>0</code> 表示不限制，正数超限后本轮以 error reject</td></tr>
+    <tr><td><code>signal</code></td><td><code>AbortSignal | null</code></td><td><code>null</code></td><td>透传给每次模型请求；abort 后本轮 reject，通常接 <code>AuiPage</code> 的 <code>context.signal</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><code>generate(messages, logback?, thinkback?)</code> 返回 <code>Promise&lt;string | undefined&gt;</code>：模型只发起工具调用、没有产出文本时，结果是 <code>undefined</code>，业务侧不要默认它一定是字符串。</p>
 </div>
 </section>
 
@@ -37,14 +49,21 @@ const answer = await agent.generate([
   <div class="block-head"><span class="idx">02</span><h2>工具循环</h2></div>
   <div class="prose">
   <p>一次 <code>generate</code> 内部可能跑好几轮，全部由 Agent 接管：</p>
-  <div class="code">
-  <div class="code-head"><span class="file">loop</span><button data-copy="">复制</button></div>
-  <div class="code-body"><pre>模型返回 tool_calls
-   → 逐个执行（后端 execute / 前端下发）
-   → 结果作为 role: "tool" 的消息回灌
-   → 再次请求模型
-   → 直到没有新的 tool_calls 为止（最多 maxSteps 轮）</pre></div>
-</div>
+  <figure class="cycle-figure" role="group" aria-label="工具循环：模型返回 tool_calls，逐个执行，结果作为 tool 消息回灌，再次请求模型，直到没有新的 tool_calls">
+    <div class="cycle-head"><span>AGENT / TOOL LOOP</span><span>一次 generate 内部可能跑多轮</span></div>
+    <div class="cycle-chain">
+      <div class="cycle-node is-accent"><b>模型返回 tool_calls</b><small>可能一次多个</small></div>
+      <span class="cycle-arrow">→</span>
+      <div class="cycle-node is-split"><b>逐个执行</b><div class="cycle-split"><span>后端 execute</span><span>前端下发</span></div></div>
+      <span class="cycle-arrow">→</span>
+      <div class="cycle-node"><b>结果回灌</b><small>role: "tool" 的消息</small></div>
+      <span class="cycle-arrow">→</span>
+      <div class="cycle-node"><b>再次请求模型</b><small>带着新的消息数组</small></div>
+    </div>
+    <div class="cycle-loop"><i>↺</i> 仍有 tool_calls，且未到 maxSteps</div>
+    <div class="cycle-exit"><b>出口</b> 没有新的 tool_calls → 返回最终文本，结束本轮</div>
+    <figcaption class="cycle-foot"><b>两种工具走的是同一条环：</b>后端工具在这一轮内直接执行；前端工具先下发 <code>pending</code>，等页面 <code>response("tool-result")</code> 回来再继续。页面看到的是同一条流，不会断成两段。</figcaption>
+  </figure>
   <div class="note" style="margin-top:14px">
     <b>业务侧不需要写循环。</b>你要做的是"把工具执行好"，
     以及"把每一段文本/思考增量转给页面"—— 前者是 <code>execute</code>，后者是 <code>CreateTool</code>。
@@ -89,9 +108,20 @@ const tools = [
 
 const agent = new Agent({ model: { /* ... */ }, tools });</pre></div>
 </div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>CreateTool API</th><th>签名 / 字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>new CreateTool(ms)</code></td><td><code>(ms: MessageSender) =&gt; CreateTool</code></td><td><code>ms</code> 只需有 <code>send(event: StreamEvent): void</code>；可直接传 <code>@auipage/core</code> 的 <code>MessageStream</code> 实例</td></tr>
+    <tr><td><code>ct.create(input, options?)</code></td><td><code>CreateToolInput, CreateToolOptions</code></td><td>返回标准 <code>AgentTool</code>，可放进 <code>Agent</code> 的 <code>tools</code></td></tr>
+    <tr><td><code>input.description</code></td><td><code>ToolDescription</code></td><td>必填；必须是已组装的 <code>{ type: "function", function: { name, description, parameters } }</code>，不是平铺字段</td></tr>
+    <tr><td><code>input.execute</code></td><td><code>ToolExecutor</code></td><td>可选；有则在服务端执行，无则视为前端工具、挂起等页面回传</td></tr>
+    <tr><td><code>options.timeout</code></td><td><code>number</code></td><td>仅前端工具生效；<code>0</code> / 缺省不限时，正数毫秒后 reject <code>"前端工具调用超时：&lt;name&gt;"</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:12px"><code>MessageSender</code> 只要求 <code>send()</code>，所以 <code>CreateTool</code> 不依赖 <code>MessageStream</code> 类本身；任意能把 <code>StreamEvent</code> 写进 SSE / 消息队列的对象都可以。</p>
   <div class="table-wrap"><table class="spec">
   <thead><tr><th>创建方式</th><th>执行位置</th><th>流程</th></tr></thead>
-  <tbody><tr><td><code>ct.create({ description, execute })</code></td><td>服务端</td><td>Agent 直接执行，结果回灌模型</td></tr><tr><td><code>ct.create({ description })</code></td><td>浏览器</td><td>事件推给页面 → 挂起 → 页面回传 → 唤醒继续；默认等 30 秒，可用 <code>{ timeout }</code><span class="ver new">0.2.0 新增</span> 调整</td></tr></tbody>
+  <tbody><tr><td><code>ct.create({ description, execute })</code></td><td>服务端</td><td>Agent 直接执行，结果回灌模型</td></tr><tr><td><code>ct.create({ description })</code></td><td>浏览器</td><td>事件推给页面 → 挂起 → 页面回传 → 唤醒继续；<code>timeout</code> 缺省 / <code>0</code> 表示不限时，传正数才在该毫秒数后以 error 收尾<span class="ver new">0.2.0 新增</span></td></tr></tbody>
 </table></div>
   <div class="note" style="margin-top:14px">
     <b>失败怎么表现</b><span class="ver fix">0.2.0 修复</span>：工具抛错（后端 execute 抛出、前端回传 <code>status: "error"</code>、等待超时）时，
@@ -131,5 +161,5 @@ const agent = new Agent({ model: { /* ... */ }, tools });</pre></div>
 
 <nav class="pager">
 <a href="{{base}}packages/model.html"><span class="dir">← 上一页</span><span class="name">@auipage/model</span></a>
-<a class="next" href="{{base}}packages/core.html"><span class="dir">下一页 →</span><span class="name">@auipage/core</span></a>
+<a class="next" href="{{base}}packages/core-auipage.html"><span class="dir">下一页 →</span><span class="name">AuiPage</span></a>
   </nav>

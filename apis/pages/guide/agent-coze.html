@@ -1,0 +1,319 @@
+<!--meta {"title": "Coze 端插件接入 · auipage 文档", "desc": "Coze v3 对话 SSE、端插件 requires_action、submit_tool_outputs 回传、同一连接续流，以及页面侧零改动接入。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>Coze</span></div>
+<h1><em>Guide · 对接</em>Coze：端插件全链路</h1>
+<p class="lede">Coze 的端插件不是“页面调一个 API”，而是一次中断：对话停在 <code>requires_action</code>，页面执行完再把结果提交回去，同一条流继续。这一页把这条链路写完整。</p>
+<div class="badges"><span class="badge hi">平台</span><span class="badge">requires_action</span><span class="badge">coze.cn</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>端插件和服务端插件差在哪</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>类型</th><th>谁执行</th><th>Coze 怎么表现</th><th>页面能做什么</th></tr></thead>
+  <tbody>
+    <tr><td>服务端插件</td><td>Coze 云端</td><td>直接给出 <code>tool_response</code>，对话不停</td><td>只能看结果</td></tr>
+    <tr><td><b>端插件</b></td><td>你的页面/客户端</td><td><code>chat.requires_action</code>，对话暂停</td><td>读页面状态、弹窗确认、调本地能力</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">只有端插件需要“回传”。如果你的工具能完全在云端跑，用服务端插件更简单；端插件适合“必须拿到用户当前页面数据”或“必须用户点确认”的场景。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>SSE 事件：event 行必须读</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>event</th><th>data 关键字段</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td><code>conversation.chat.created</code></td><td><code>id</code> / <code>status</code></td><td>记录 chat id</td></tr>
+    <tr><td><code>conversation.chat.in_progress</code></td><td>—</td><td>可发 <code>loading</code></td></tr>
+    <tr><td><code>conversation.message.delta</code></td><td><code>type:"answer"</code> / <code>content</code></td><td><code>text</code>（增量）</td></tr>
+    <tr><td><code>conversation.message.completed</code></td><td><code>type:"answer"</code> / 全文</td><td>忽略，避免重复</td></tr>
+    <tr><td><code>conversation.chat.requires_action</code></td><td><code>required_action.submit_tool_outputs.tool_calls</code></td><td>发 <code>tool-call · pending · frontend</code></td></tr>
+    <tr><td><code>conversation.chat.completed</code></td><td><code>status:"completed"</code></td><td>结束</td></tr>
+    <tr><td><code>conversation.chat.failed</code></td><td><code>last_error</code></td><td>错误文本</td></tr>
+    <tr><td><code>done</code></td><td>—</td><td>流结束</td></tr>
+  </tbody>
+  </table></div>
+  <div class="note" style="margin-top:14px"><b>不能丢掉 <code>event:</code> 行</b>：Coze 把事件类型放在 SSE 的 <code>event:</code> 里，JSON 里的 <code>type</code> 是消息类型（answer / function_call / tool_response）。<code>@auipage/fetch</code> 的通用解析只收 <code>data:</code>，所以 Coze 必须在服务端解析，转成我们的 JSON <code>type</code> 再发给页面。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>服务端主循环：停在 requires_action，等回传再续</h2></div>
+  <div class="prose">
+  <p>关键设计：收到 <code>requires_action</code> 时不关 SSE，而是挂起等待页面回传；回传后调 <code>submit_tool_outputs</code>，把续流继续写进同一个响应。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">coze.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import express from "express";
+import { MessageStream } from "@auipage/core";
+
+const BASE = "https://api.coze.cn";
+const TOKEN = process.env.COZE_API_KEY!;
+const BOT_ID = process.env.COZE_BOT_ID!;
+
+type Waiter = {
+    expected: number;
+    outputs: Array&lt;{ tool_call_id: string; output: string }&gt;;
+    resolve: (outputs: any[]) =&gt; void;
+};
+
+const chats = new Map&lt;string, Waiter&gt;();   // chatId -&gt; 等待中的回传
+const toolToChat = new Map&lt;string, string&gt;(); // toolCallId -&gt; chatId
+
+async function* readCozeSSE(response: Response) {
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, "\n"); // 兼容 CRLF
+
+        let index;
+        while ((index = buffer.indexOf("\n\n")) !== -1) {
+            const block = buffer.slice(0, index);
+            buffer = buffer.slice(index + 2);
+
+            let event = "";
+            const lines: string[] = [];
+            for (const raw of block.split("\n")) {
+                const line = raw.replace(/\r$/, "");
+                if (line.startsWith("event:")) event = line.slice(6).trim();
+                if (line.startsWith("data:")) lines.push(line.slice(5).trimStart());
+            }
+
+            if (event &amp;&amp; lines.length) {
+                yield { event, data: JSON.parse(lines.join("\n")) };
+            }
+        }
+    }
+}
+
+async function pipe(response: Response, ms: MessageStream) {
+    for await (const { event, data } of readCozeSSE(response)) {
+        if (event === "conversation.message.delta") {
+            if (data.type === "answer" &amp;&amp; data.content) {
+                ms.send({ type: "text", text: data.content });
+            }
+        }
+
+        if (event === "conversation.chat.requires_action") {
+            const chatId = data.id;
+            const calls = data.required_action?.submit_tool_outputs?.tool_calls ?? [];
+
+            for (const call of calls) {
+                let args: unknown = {};
+                try { args = JSON.parse(call.function?.arguments || "{}"); } catch {}
+
+                toolToChat.set(call.id, chatId);
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: call.id,
+                    name: call.function?.name ?? "local_plugin",
+                    caller: "frontend",
+                    args
+                });
+            }
+
+            const waiter: Waiter = {
+                expected: calls.length,
+                outputs: [],
+                resolve: () =&gt; {}
+            };
+            const outputs = await new Promise&lt;any[]&gt;((resolve) =&gt; {
+                waiter.resolve = resolve;
+                chats.set(chatId, waiter);
+            });
+
+            for (const call of calls) toolToChat.delete(call.id);
+            chats.delete(chatId);
+
+            const cont = await fetch(
+                BASE + "/v3/chat/submit_tool_outputs?conversation_id=" +
+                encodeURIComponent(data.conversation_id) + "&amp;chat_id=" + encodeURIComponent(chatId),
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: "Bearer " + TOKEN,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ stream: true, tool_outputs: outputs })
+                }
+            );
+
+            await pipe(cont, ms); // 续流继续走同一套解析
+            return;
+        }
+
+        if (event === "conversation.chat.failed") {
+            ms.send({ type: "text", text: "对话失败：" + JSON.stringify(data.last_error ?? data) });
+        }
+    }
+}
+
+app.post("/api/coze/chat", async (req, res) =&gt; {
+    const { messages = [], conversationId, userId = "auipage-user" } = req.body;
+
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    });
+
+    const ms = new MessageStream(
+        (event) =&gt; res.write("data: " + JSON.stringify(event) + "\n\n"),
+        () =&gt; res.end()
+    );
+
+    try {
+        const query = conversationId
+            ? "?conversation_id=" + encodeURIComponent(conversationId)
+            : "";
+        const url = BASE + "/v3/chat" + query;
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer " + TOKEN,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                bot_id: BOT_ID,
+                user_id: userId,
+                stream: true,
+                auto_save_history: true,
+                additional_messages: messages.map((m: any) =&gt; ({
+                    role: m.role === "assistant" ? "assistant" : "user",
+                    content: m.content,
+                    content_type: "text"
+                }))
+            })
+        });
+
+        await pipe(response, ms);
+    } catch (error) {
+        ms.send({ type: "text", text: "运行出错：" + String(error) });
+    } finally {
+        ms.end();
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px"><code>requires_action</code> 分支里先遍历 <code>calls</code>：每个调用发一条 <code>pending</code>，并把 <code>toolCallId → chatId</code> 记到 <code>toolToChat</code>，然后才创建等待器。这样页面在流还没结束时就能渲染工具卡片。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>发 pending、记映射、收回传</h2></div>
+  <div class="prose">
+  <p>发 <code>pending</code> 与记录映射在上面的 <code>requires_action</code> 分支里；这里只剩“页面把结果打回来”的端点。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">coze.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>// 回传端点：页面把执行结果按 id 打回来
+app.post("/api/coze/tool-result", (req, res) =&gt; {
+    const { id, status = "success", result } = req.body || {};
+    const chatId = toolToChat.get(id);
+    const waiter = chatId ? chats.get(chatId) : undefined;
+
+    if (!chatId || !waiter) {
+        return res.status(409).json({ ok: false, error: "unknown tool call" });
+    }
+
+    const text = typeof result === "string" ? result : JSON.stringify(result ?? "");
+    waiter.outputs.push({
+        tool_call_id: id,
+        output: status === "error" ? "ERROR: " + text : text
+    });
+    toolToChat.delete(id);
+
+    if (waiter.outputs.length &gt;= waiter.expected) waiter.resolve(waiter.outputs);
+    res.json({ ok: true });
+});</pre></div>
+</div>
+  <div class="note" style="margin-top:14px"><b>一次要回全部</b>：<code>submit_tool_outputs</code> 要求把这一轮 <code>tool_calls</code> 的结果一起提交；只回一个，Coze 会继续等其余，页面看起来像“卡住”。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>页面侧：和普通后端没区别</h2></div>
+  <div class="prose">
+  <p>因为服务端已经把 Coze 的 <code>event:</code> 转成了我们的 <code>type</code>，页面仍然用第 14 页的 <code>readSSE</code>：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>export const transport = new ChatTransportAdapter({
+    async *run({ messages, context }) {
+        const response = await fetch("/api/coze/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                messages: toModelMessages([...context.history, messages[0]]),
+                conversationId: currentConversationId
+            }),
+            signal: context.signal
+        });
+
+        for await (const event of readSSE(response)) yield event;
+    },
+
+    async response(name, data) {
+        if (name !== "tool-result") return;
+        await fetch("/api/coze/tool-result", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data) // { id, status, result }
+        });
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px">页面工具用 <code>defineTool</code> 注册，名字与 Coze 端插件里的工具名一致；<code>AuiPage</code> 执行完会自动调 <code>response("tool-result", …)</code>，不需要你手写回传。</p>
+  <div class="note" style="margin-top:14px"><b>平台例外：不要自定义 CreateTool</b>。Coze 已经把执行权收在平台侧，工具调用表现为 <code>requires_action</code>，回传走 <code>submit_tool_outputs</code>；这里没有“服务端挂起一个 execute”的语义。CreateTool 的三种接法见 <a href="{{base}}guide/create-tool.html#case-overview">第 28 页 · 三种接法</a>，但 Coze 不适用。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>Coze 侧配置</h2></div>
+  <div class="prose">
+  <ol>
+    <li>在 Coze 控制台创建插件，添加一个工具，填写名称、描述、参数（JSON Schema）；</li>
+    <li>运行方式选<b>端插件 / 本地插件</b>（不同版本叫法不同，认“在客户端执行”）；</li>
+    <li>发布插件，并在智能体里添加该插件；</li>
+    <li>发布智能体，拿到 <code>bot_id</code>；在个人访问令牌页拿 PAT，填到 <code>COZE_API_KEY</code>；</li>
+    <li>用 <code>v3/chat</code> 发起流式对话，确认能看到 <code>chat.requires_action</code>。</li>
+  </ol>
+  <p><code>coze.com</code> 与 <code>coze.cn</code> 的域名、令牌体系不同；本页代码以 <code>coze.cn</code> 为准，换成 <code>coze.com</code> 时把 <code>BASE</code> 改掉，并核对 <code>bot_id</code> 所属站点。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>完整时序</h2></div>
+  <div class="prose">
+  <ol>
+    <li>页面 <code>POST /api/coze/chat</code>，服务端建 SSE；</li>
+    <li>服务端 <code>POST /v3/chat</code>（stream），逐条转发 <code>answer</code> 增量为 <code>text</code>；</li>
+    <li>Coze 返回 <code>requires_action</code>，服务端发 <code>tool-call pending</code>，挂起等待；</li>
+    <li>页面执行工具，<code>AuiPage</code> 调 <code>response</code>，<code>POST /api/coze/tool-result</code>；</li>
+    <li>服务端收到全部结果，<code>POST submit_tool_outputs</code>，续流继续写同一个 SSE；</li>
+    <li>Coze 返回 <code>chat.completed</code> / <code>done</code>，服务端 <code>ms.end()</code>。</li>
+  </ol>
+  <p>这条链路里 SSE 一直没断，所以页面上的工具卡片能从 pending 平滑变成 success，不需要“重新发起一轮”。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">08</span><h2>坑与验收</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b><code>requires_action</code> 后立刻 end</b>：页面会看到 pending 后流就断，回传无处可去。必须保持连接。</li>
+    <li><b>用 <code>message.completed</code> 当正文</b>：会与 delta 重复一倍；只取 <code>delta</code>。</li>
+    <li><b>工具名对不上</b>：Coze 端插件的工具名与页面 <code>defineTool</code> 的 <code>name</code> 不一致，<code>AuiPage</code> 会报“未注册的工具”。</li>
+    <li><b>多实例</b>：<code>chats</code> / <code>toolToChat</code> 是进程内 Map，SSE 与回传落到不同实例就找不到。用 Redis 或会话粘滞。</li>
+    <li><b>令牌权限</b>：PAT 需要 <code>chat</code> 权限；只给插件权限会 401。</li>
+  </ul>
+  <p>验收：端插件触发一次、确认后继续回答、拒绝/报错一次、连续两轮对话；四类片段之外不应出现 Coze 原始事件名。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-crewai.html"><span class="dir">← 上一页</span><span class="name">CrewAI</span></a>
+<a class="next" href="{{base}}guide/agent-platform.html"><span class="dir">下一页 →</span><span class="name">其他平台</span></a>
+  </nav>

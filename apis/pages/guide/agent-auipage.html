@@ -1,0 +1,196 @@
+<!--meta {"title": "@auipage/agent 接入 · auipage 文档", "desc": "用原生 Agent + CreateTool 跑服务端循环：工具事件从哪来、前端工具怎么挂起、超时与取消怎么接，以及和自研循环的区别。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>@auipage/agent</span></div>
+<h1><em>Guide · 对接</em>@auipage/agent：原生循环</h1>
+<p class="lede">这个包把“调模型、收 tool_calls、执行、回填”写成了一个 <code>Agent.generate</code>。它自带前后端工具桥接，是 12 类接法里最少胶水的一种。</p>
+<div class="badges"><span class="badge hi">Node / TS</span><span class="badge">原生桥接</span><span class="badge">0.2.1</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>它替你做了什么</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>环节</th><th>自研（第 14 页）</th><th>@auipage/agent</th></tr></thead>
+  <tbody>
+    <tr><td>模型请求</td><td>自己写 OpenAI 调用</td><td><code>Agent</code> 内部用 <code>@auipage/model</code></td></tr>
+    <tr><td>工具循环</td><td>自己写 <code>while</code></td><td><code>generate</code> 内部循环，<code>maxSteps</code> 限步</td></tr>
+    <tr><td>工具事件</td><td>手动发 <code>pending/success</code></td><td><code>CreateTool</code> 自动发</td></tr>
+    <tr><td>前端工具</td><td>自己挂 Promise</td><td><code>CreateTool</code> 无 <code>execute</code> 即挂起</td></tr>
+    <tr><td>取消</td><td>自己接 <code>AbortController</code></td><td><code>signal</code> 透传给每次模型请求</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">它只支持 OpenAI 兼容的 <code>/chat/completions</code>，没有图编排、没有子智能体。需要这些就换后面几页的框架，协议不用变。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端：一次 generate 跑完整轮</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">server.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import express from "express";
+import { Agent, CreateTool } from "@auipage/agent";
+import { MessageStream } from "@auipage/core";
+
+const app = express();
+app.use(express.json());
+
+app.post("/chat", async (req, res) =&gt; {
+    const { messages: incoming = [] } = req.body;
+
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    });
+
+    const ms = new MessageStream(
+        (event) =&gt; res.write("data: " + JSON.stringify(event) + "\n\n"),
+        () =&gt; res.end()
+    );
+
+    const controller = new AbortController();
+    res.on("close", () =&gt; {
+        if (!res.writableEnded) controller.abort(); // 正常结束不算断连
+    });
+
+    const ct = new CreateTool(ms);
+
+    const tools = [
+        // 后端工具：有 execute，服务端自己跑
+        ct.create({
+            description: {
+                type: "function",
+                function: {
+                    name: "readFile",
+                    description: "读取项目内文本文件",
+                    parameters: {
+                        type: "object",
+                        properties: { path: { type: "string" } },
+                        required: ["path"]
+                    }
+                }
+            },
+            execute: async ({ path }: { path: string }) =&gt; fs.readFile(path, "utf8")
+        }),
+
+        // 前端工具：没有 execute，调用会挂起等页面回传
+        ct.create({
+            description: {
+                type: "function",
+                function: {
+                    name: "showPlan",
+                    description: "在页面上展示执行计划，等待用户确认",
+                    parameters: {
+                        type: "object",
+                        properties: { content: { type: "string" } },
+                        required: ["content"]
+                    }
+                }
+            }
+        }, { timeout: 120_000 })
+    ];
+
+    const agent = new Agent({
+        model: {
+            model: "gpt-4o-mini",
+            apiKey: process.env.OPENAI_API_KEY!,
+            baseURL: "https://api.openai.com/v1"
+        },
+        systemPrompt: "你是文档助手；需要用户确认时调用 showPlan。",
+        tools,
+        stream: true,
+        maxSteps: 8,
+        signal: controller.signal
+    });
+
+    ms.send({ type: "loading", text: "思考中" }); // Agent 不会自动发
+
+    agent.generate(
+        incoming,
+        (text) =&gt; ms.send({ type: "text", text }),
+        (text) =&gt; ms.send({ type: "thinking", text })
+    ).catch((error) =&gt; {
+        ms.send({ type: "text", text: "运行出错：" + String(error) });
+    }).finally(() =&gt; {
+        ms.end();
+    });
+});
+
+app.listen(3000);</pre></div>
+</div>
+  <p style="margin-top:14px">关键点：请求体里直接收 <code>ChatMessage[]</code>（纯文本 + tool_calls）。页面侧用 <code>toModelMessages</code> 转换后再发，不要把富片段原样传过来。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>事件从哪来：只有两个回调</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>片段</th><th>来源</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>text</code></td><td><code>generate</code> 的 <code>logback</code></td><td>每次模型增量，直接转发</td></tr>
+    <tr><td><code>thinking</code></td><td><code>generate</code> 的 <code>thinkback</code></td><td>模型返回 reasoning 时才有</td></tr>
+    <tr><td><code>tool-call</code></td><td><code>CreateTool</code></td><td>工具执行前 <code>pending</code>，结束后 <code>success</code> / <code>error</code></td></tr>
+    <tr><td><code>loading</code></td><td>你自己</td><td>每一轮想刷新“思考中”，就在调 <code>generate</code> 前发一次</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">所以“接页面”只剩一件事：把两个回调接到 <code>ms.send</code>。不要试图从 <code>generate</code> 的返回值里拿工具事件——它只返回最终文本。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>前端工具：回传端点必须存在</h2></div>
+  <div class="prose">
+  <p>没有 <code>execute</code> 的工具会生成一个 id，把 Promise 的 resolver 挂到 <code>globalThis[id]</code>，然后一直等。页面执行完必须打回来：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">server.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>app.post("/chat/tool-result", (req, res) =&gt; {
+    const { id, status = "success", result } = req.body || {};
+    const settle = (globalThis as any)[id];
+
+    if (!id || !settle) {
+        return res.status(409).json({ ok: false, error: "unknown id" });
+    }
+
+    settle(result, status); // status === "error" 时内部 reject
+    delete (globalThis as any)[id];
+    res.json({ ok: true });
+});</pre></div>
+</div>
+  <p style="margin-top:14px">页面侧不需要知道 <code>globalThis</code>：<code>AuiPage</code> 执行完前端工具后会调 <code>adapter.response("tool-result", …)</code>，你只要让适配器的 <code>response</code> 把请求发到这个端点。完整时序见 <a href="{{base}}guide/tools-bridge.html">第 29 页</a>。</p>
+  <div class="note" style="margin-top:14px"><b>部署到多实例</b>：<code>globalThis</code> 只在当前进程有效。SSE 连接和回传请求可能落到不同实例，这时把 resolver 表换成 Redis 发布订阅，或让负载均衡按会话粘滞。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>和自研的取舍</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>维度</th><th>@auipage/agent</th><th>自研循环</th></tr></thead>
+  <tbody>
+    <tr><td>代码量</td><td>一个 <code>generate</code></td><td>约 100 行循环 + 解析</td></tr>
+    <tr><td>可定制</td><td>受 <code>AgentOptions</code> 约束</td><td>任意改</td></tr>
+    <tr><td>工具并行</td><td>按内部实现顺序执行</td><td>自己决定</td></tr>
+    <tr><td>前端工具</td><td>开箱即用</td><td>要自己实现挂起与唤醒</td></tr>
+    <tr><td>非 OpenAI 协议</td><td>不支持</td><td>自己适配</td></tr>
+  </tbody>
+  </table></div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>坑与验收</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>没有 <code>loading</code></b>：<code>Agent</code> 不发，页面会一直停在上一轮。每轮开始前自己发一次。</li>
+    <li><b><code>maxSteps</code> 默认 0</b>：不限制。生产环境一定设上限，否则模型来回调工具会烧穿额度。</li>
+    <li><b><code>signal</code></b> 要传进 <code>AgentOptions</code>，否则 <code>AuiPage.stop()</code> 只停页面，模型请求继续跑。</li>
+    <li><b>工具名重复</b>：<code>CreateTool</code> 不查重，同名工具后者覆盖前者，模型会调到你不想调的那个。</li>
+  </ul>
+  <p>验收：后端工具成功/失败各一次、前端工具确认与超时各一次、主动停止一次。四次都符合协议页的状态与收尾规则即可。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-custom.html"><span class="dir">← 上一页</span><span class="name">自研循环</span></a>
+<a class="next" href="{{base}}guide/agent-mastra.html"><span class="dir">下一页 →</span><span class="name">Mastra</span></a>
+  </nav>

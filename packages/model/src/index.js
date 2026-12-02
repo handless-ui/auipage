@@ -1,6 +1,5 @@
 import completions from "./completions.js";
 
-// #doc:ctor
 function Model(fields) {
     this.model = fields.model;
     this.apiKey = fields.apiKey;
@@ -11,7 +10,6 @@ function Model(fields) {
     this.topP = fields.topP;
     this.maxTokens = fields.maxTokens;
     this.timeout = fields.timeout;
-// #end
 }
 
 Model.prototype.completions = completions;

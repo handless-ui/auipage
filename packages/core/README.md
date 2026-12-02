@@ -113,13 +113,14 @@ npm install --save @auipage/core
 ```
 fetch ← model ← agent
 
-core（与 agent 并列，不依赖其他 auipage 包）
+core（与 agent 并列，只共享 types）
 ```
 
 `core` 与 `agent` 不是父子关系：通常用 `ChatTransportAdapter` 在内部调 `agent.generate()`，但换成任何数据源都可以。React / Vue 用户直接用 [@auipage/react](https://github.com/handless-ui/auipage-react) / [@auipage/vue](https://github.com/handless-ui/auipage-vue) 的 Runtime 实现。
 
-完整接口分四页：[core 概览](https://handless-ui.github.io/auipage/packages/core.html)、[AuiPage](https://handless-ui.github.io/auipage/packages/core-auipage.html)、
-[Adapter 与 Runtime](https://handless-ui.github.io/auipage/packages/core-ports.html)、[defineTool 与 generator](https://handless-ui.github.io/auipage/packages/core-utils.html)。
+完整接口分三页：[AuiPage](https://handless-ui.github.io/auipage/packages/core-auipage.html)、
+[Adapter 与 Runtime](https://handless-ui.github.io/auipage/packages/core-ports.html)、[defineTool 与 generator](https://handless-ui.github.io/auipage/packages/core-utils.html)；
+包总览见 [packages 索引](https://handless-ui.github.io/auipage/packages/index.html)。
 
 ## 版权
 

@@ -39,6 +39,7 @@
         <div class="container">
             <div class="ctrl-container">
                 <button id="newThread-btn">新建会话</button>
+                <button id="cancel-btn">取消当前轮</button>
             </div>
             <div class="thread-list-container" id="thread-list-id"></div>
         </div>
@@ -97,6 +98,11 @@
         // 需要连内容一起撤掉时换成 aui.cancel()
         browserjs("#stop-btn").bind("click", () => {
             console.log("[aui] stop", aui.stop());
+        });
+
+        // 取消：结束这一轮并回滚本次新增的片段；task:end 里负责撤掉界面节点
+        browserjs("#cancel-btn").bind("click", () => {
+            console.log("[aui] cancel", aui.cancel());
         });
 
         browserjs("#newThread-btn").bind("click", () => {

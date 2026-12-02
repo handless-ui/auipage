@@ -1,0 +1,118 @@
+<!--meta {"title": "工具 · 后端执行", "desc": "服务端工具怎么定义、怎么执行、怎么把结果回灌给模型，以及错误与超时的边界。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>工具 · 后端</span></div>
+<h1><em>Guide 26</em>工具 · 后端执行</h1>
+<p class="lede">大多数工具应该在服务端跑：能碰数据库、能带密钥、结果可信。这一章只讲“模型要什么、服务端给什么、出错怎么收”。</p>
+<div class="badges"><span class="badge hi">CreateTool</span><span class="badge">AgentTool</span><span class="badge">错误回灌</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>一个工具由三部分组成</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">getWeather.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>export const getWeather = {
+    description: {
+        type: "function",
+        function: {
+            name: "getWeather",
+            description: "查询指定城市的天气",
+            parameters: {
+                type: "object",
+                properties: { city: { type: "string" } },
+                required: ["city"]
+            }
+        }
+    },
+    execute({ city }) {
+        return city + " 今天晴，25°C";
+    }
+};</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>部分</th><th>给谁看</th><th>没有它会怎样</th></tr></thead>
+  <tbody>
+    <tr><td><code>description</code></td><td>模型</td><td>模型不知道有这个工具，永远不会调</td></tr>
+    <tr><td><code>execute</code></td><td>服务端</td><td><code>CreateTool</code> 会把它当“前端工具”下发，等页面回传</td></tr>
+    <tr><td>返回值</td><td>模型</td><td>非字符串会被 <code>JSON.stringify</code>；<code>undefined</code> 会变成文本 <code>"undefined"</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>返回 <code>undefined</code> 是最隐蔽的坑</b>：模型会真的读到四个字母 “undefined”，然后基于它继续推理。要么 <code>return ""</code>，要么返回一个对象。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端注册：CreateTool 包一层</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">server.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { Agent, CreateTool } from "@auipage/agent";
+import { MessageStream } from "@auipage/core";
+
+const ms = new MessageStream(
+    data =&gt; res.write("data: " + JSON.stringify(data) + "\n\n"),
+    () =&gt; res.end()
+);
+const ct = new CreateTool(ms);
+
+const agent = new Agent({
+    model: { model: "qwen3.5", apiKey: "ollama", baseURL: "http://localhost:11434/v1" },
+    systemPrompt: "你可以使用 getWeather 查询天气。",
+    tools: [ct.create(getWeather)]
+});
+
+await agent.generate(messages);</pre></div>
+</div>
+  <p style="margin-top:14px"><code>CreateTool.create</code> 的入参是<b>已组装</b>的 <code>{ description, execute? }</code>；<code>Agent</code> 的 <code>tools</code> 收的也是这种 <code>AgentTool</code>。<b>不要</b>把 <code>defineTool</code> 的结果直接丢给服务端：它带 <code>render</code>，服务端用不上，还会让类型对不上。</p>
+  <p><code>MessageStream</code> 只做两件事：<code>ms.send(part)</code> 写一帧，<code>ms.end()</code> 关流。它的构造就是 <code>(send, end)</code> 两个函数，所以你也可以把它接到任意框架的响应对象上。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>执行出错：转成文本，不要炸整轮</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>错误</th><th>框架怎么处理</th><th>模型看到</th></tr></thead>
+  <tbody>
+    <tr><td>参数解析失败</td><td>捕获，记 error</td><td><code>"参数解析失败: …"</code></td></tr>
+    <tr><td><code>execute</code> 抛错</td><td>捕获，记 error</td><td><code>"运行出错: …"</code></td></tr>
+    <tr><td>工具名对不上</td><td>捕获，记 error</td><td><code>"工具X不存在"</code></td></tr>
+    <tr><td>工具有描述没执行</td><td>捕获，记 error</td><td><code>"工具X缺少 execute"</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">这四条都来自 <code>callFuns</code> 的兜底。它们的共同点是：<b>错误变成一条 <code>tool</code> 消息回灌，而不是中断整轮</b>。模型下一轮能看到“这个工具失败了”，可以改参数或换工具——比直接 500 有用得多。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>工具里该做什么、不该做什么</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>该放后端</th><th>不该放后端</th></tr></thead>
+  <tbody>
+    <tr><td>数据库查询、写操作</td><td>弹窗、确认框、读取当前页面 DOM</td></tr>
+    <tr><td>带 API Key 的第三方调用</td><td>只在前端有意义的交互（滚动、定位）</td></tr>
+    <tr><td>文件读写、命令执行</td><td>需要用户当场补充的信息</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">判断标准：<b>这个动作离开这台服务器还成立吗？</b>成立就放后端；必须依赖用户当前这台设备，才放前端（下一章）。</p>
+  <p>敏感工具（转账、删数据）放后端还有一层好处：页面只回传 <code>name</code> 与 <code>args</code>，改不了服务端注册的实现；前端工具则天然信任页面回传的结果。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>最小验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>模型能在回复里正确点名工具，<code>args</code> 符合 schema；</li>
+    <li>成功时，流里先 <code>pending</code> 后同 id 的 <code>success</code>，卡片翻态；</li>
+    <li>工具抛错时，流不中断，下一轮模型能读到错误文本；</li>
+    <li>同一轮两个工具调用，id 不串、结果不混；</li>
+    <li>关掉浏览器再发一次，服务端没有残留挂起（后端工具本就不该挂起）。</li>
+  </ol>
+  <p style="margin-top:14px">下一章把 <code>execute</code> 拿掉，让同一个工具在页面上执行——那才需要挂起与回传。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-frontend.html"><span class="dir">← 上一页</span><span class="name">前端内置智能体</span></a>
+<a class="next" href="{{base}}guide/tools-frontend.html"><span class="dir">下一页 →</span><span class="name">工具 · 前端</span></a>
+  </nav>

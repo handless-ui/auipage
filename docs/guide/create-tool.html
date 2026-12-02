@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreateTool 与工具事件归属 · auipage 文档</title>
+<link rel="icon" href="../assets/img/logo.png">
+<meta name="description" content="给任意智能体定义合规工具：直接复用 CreateTool、只借 execute 套框架工厂、处理前端工具挂起，以及用事件归属避免 pending 与 terminal 重复发送。">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<aside class="rail">
+    <a class="rail-brand" href="../index.html" aria-label="auipage 文档首页">
+      <img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36">
+    </a>
+    <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+  </aside>
+
+<div class="mobiletop">
+    <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
+    <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+<div class="scrim" data-drawer="close" hidden></div>
+  <div class="drawer" id="drawer" aria-hidden="true" hidden>
+    <div class="drawer-rail">
+      <button class="drawer-close" type="button" data-drawer="close" aria-label="关闭导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
+      <a class="rail-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"></a>
+      <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+    </div>
+    <div class="drawer-tree">
+      <div class="drawer-tree-title">文档目录</div>
+      <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="on">28 · CreateTool</a><div class="sub"><a href="#case-overview" data-toc="case-overview"><i>01</i><span>先看结论：三种接法</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>CreateTool 到底做了什么</span></a><a href="#case-direct" data-toc="case-direct"><i>03</i><span>情况一：直接复用，框架接受 { description, execute }</span></a><a href="#case-factory" data-toc="case-factory"><i>04</i><span>情况二：只借 execute，套框架自己的工具工厂</span></a><a href="#case-events" data-toc="case-events"><i>05</i><span>情况三：事件归属，一个 id 只能有一个来源</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>前端工具的边界</span></a><a href="#case-code" data-toc="case-code"><i>07</i><span>完整可复制实现：create-tool.ts</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>验收清单</span></a></div><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+    </div>
+  </div>
+
+<div class="stage">
+<div class="shell">
+<aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="on">28 · CreateTool</a><div class="sub"><a href="#case-overview" data-toc="case-overview"><i>01</i><span>先看结论：三种接法</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>CreateTool 到底做了什么</span></a><a href="#case-direct" data-toc="case-direct"><i>03</i><span>情况一：直接复用，框架接受 { description, execute }</span></a><a href="#case-factory" data-toc="case-factory"><i>04</i><span>情况二：只借 execute，套框架自己的工具工厂</span></a><a href="#case-events" data-toc="case-events"><i>05</i><span>情况三：事件归属，一个 id 只能有一个来源</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>前端工具的边界</span></a><a href="#case-code" data-toc="case-code"><i>07</i><span>完整可复制实现：create-tool.ts</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>验收清单</span></a></div><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+
+<main class="article">
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>CreateTool</span></div>
+<h1><em>Guide · 工具</em>CreateTool：给任意智能体定义合规工具</h1>
+<p class="lede">工具合规不看类名，只看三件事：执行前发 <code>pending</code>、执行后发 <code>success/error</code>、前端工具能挂起等页面回传。CreateTool 是 @auipage/agent 的现成实现，也可以只借它的 <code>execute</code>，套进任何框架的工具工厂。</p>
+<div class="badges"><span class="badge hi">任意智能体</span><span class="badge">工具三态</span><span class="badge">0.2.1</span></div></div>
+
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#case-overview" data-toc="case-overview"><i>01</i><span>先看结论：三种接法</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>CreateTool 到底做了什么</span></a><a class="chip" href="#case-direct" data-toc="case-direct"><i>03</i><span>情况一：直接复用，框架接受 { description, execute }</span></a><a class="chip" href="#case-factory" data-toc="case-factory"><i>04</i><span>情况二：只借 execute，套框架自己的工具工厂</span></a><a class="chip" href="#case-events" data-toc="case-events"><i>05</i><span>情况三：事件归属，一个 id 只能有一个来源</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>前端工具的边界</span></a><a class="chip" href="#case-code" data-toc="case-code"><i>07</i><span>完整可复制实现：create-tool.ts</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>验收清单</span></a></div></nav>
+<section class="block" id="case-overview">
+  <div class="block-head"><span class="idx">01</span><h2>先看结论：三种接法</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>目标框架</th><th>怎么接</th><th>谁发工具事件</th></tr></thead>
+  <tbody>
+    <tr><td>接受 <code>{ description, execute }</code>，循环会 <code>await execute</code></td><td>直接用 <code>new CreateTool(ms).create(...)</code></td><td>CreateTool</td></tr>
+    <tr><td>有自己的工具工厂（Mastra / LangChain / OpenAI Agents / AI SDK）</td><td>只借 <code>CreateTool</code> 的 <code>execute</code>，外面套框架工具对象</td><td>CreateTool 或框架，二选一</td></tr>
+    <tr><td>框架自己会发 <code>tool-call</code> / <code>tool-result</code></td><td>桥接只负责前端工具等待，不要再发一遍 pending / terminal</td><td>框架</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">如果你的框架既接受 <code>{ description, execute }</code>，又自己发工具事件，先看第 05 节的事件归属：<b>一个工具 id 只能有一个事件来源</b>，不能框架发一遍、桥接再发一遍。</p>
+  <div class="note" style="margin-top:14px">
+    <b>Direct 复用的前提</b>：<code>description</code> 必须是已经组装好的 <code>ToolDescription</code>（<code>{ type:"function", function:{ name, description, parameters } }</code>），不是页面侧平铺的 <code>{ name, description, parameters }</code>；循环必须 <code>await execute</code>，并且能接受一个长期不 resolve 的前端工具。
+  </div>
+</div>
+</section>
+
+<section class="block" id="s-02">
+  <div class="block-head"><span class="idx">02</span><h2>CreateTool 到底做了什么</h2></div>
+  <div class="prose">
+  <p><b><code>CreateTool</code> 的核心不是类名，而是三件事：</b>执行前发 <code>tool-call · pending</code>；执行后发 <code>success/error</code>；前端工具把 Promise 挂起，等页面回传。满足这三件事，叫什么类、在哪个框架里跑都不影响协议。</p>
+  <p>它只做两件事：包装描述、把执行过程翻译成协议事件。按有没有 <code>execute</code> 分两条路径：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>类型</th><th>执行前</th><th>执行</th><th>执行后</th></tr></thead>
+  <tbody>
+    <tr><td>后端工具（有 <code>execute</code>）</td><td>发 <code>tool-call · pending</code></td><td>服务端 <code>await execute(args)</code></td><td>发 <code>success/error</code>；失败再抛出，由循环转成给模型的错误文本</td></tr>
+    <tr><td>前端工具（没有 <code>execute</code>）</td><td>发 <code>tool-call · pending</code></td><td>挂起，等页面执行</td><td>页面回传后按 <code>status</code> resolve / reject，再唤醒挂起的 Promise</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">所以 <code>CreateTool</code> 不依赖 <code>Agent</code>，构造时只要一个能 <code>send(event)</code> 的对象（通常是 <code>MessageStream</code>）。这也是它能被别的智能体复用的原因。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">最小形状</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const ct = new CreateTool(ms);
+
+const readFile = ct.create({
+    description: {
+        type: "function",
+        function: {
+            name: "readFile",
+            description: "读取项目内文本文件",
+            parameters: {
+                type: "object",
+                properties: { path: { type: "string" } },
+                required: ["path"]
+            }
+        }
+    },
+    execute: async ({ path }) =&gt; fs.readFile(path, "utf8")
+});
+
+const showPlan = ct.create({
+    description: {
+        type: "function",
+        function: {
+            name: "showPlan",
+            description: "在页面上展示计划，等待用户确认",
+            parameters: {
+                type: "object",
+                properties: { content: { type: "string" } },
+                required: ["content"]
+            }
+        }
+    }
+}, { timeout: 120_000 });</pre></div>
+</div>
+</div>
+</section>
+
+<section class="block" id="case-direct">
+  <div class="block-head"><span class="idx">03</span><h2>情况一：直接复用，框架接受 { description, execute }</h2></div>
+  <div class="prose">
+  <p>自研循环、简化版 Agent、任何把工具当 <code>{ description, execute }</code> 并顺序 <code>await</code> 的框架，都可以直接用 <code>CreateTool</code>。不需要改 <code>@auipage/agent</code>，也不需要复制类。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">generic-loop.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { CreateTool } from "@auipage/agent";
+
+const ct = new CreateTool(ms);
+
+const tools = [
+    ct.create({
+        description: readFileDescription,
+        execute: async (args) =&gt; fs.readFile(args.path, "utf8")
+    }),
+    ct.create(showPlanDescription, { timeout: 120_000 })
+];
+
+// 你的循环只需要按模型返回的 tool_calls 顺序执行
+for (const call of toolCalls) {
+    const tool = tools.find((item) =&gt; item.description.function.name === call.name);
+    if (!tool) throw new Error("工具不存在：" + call.name);
+    const result = await tool.execute(call.args);
+    // result 回填到模型消息
+}</pre></div>
+</div>
+  <p style="margin-top:14px">后端工具会自己发 pending / success；前端工具会在 <code>await</code> 处停住，直到页面通过适配器 <code>response("tool-result", …)</code> 回传。<b>不要</b>在循环里再手动发工具三态，否则同一个 id 会出现两套事件。</p>
+</div>
+</section>
+
+<section class="block" id="case-factory">
+  <div class="block-head"><span class="idx">04</span><h2>情况二：只借 execute，套框架自己的工具工厂</h2></div>
+  <div class="prose">
+  <p>Mastra、LangChain、OpenAI Agents、AI SDK 这些框架的工具对象形状不同，不能把 <code>CreateTool</code> 的返回值整个塞进去。正确做法是<b>只借它的 <code>execute</code></b>，描述和 schema 用框架自己的写法。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">wrap.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>// 先按目标框架的要求定义描述 / schema
+const showPlan = ct.create(showPlanDescription, { timeout: 120_000 });
+
+// 再把 execute 借给框架的工具工厂
+const mastraTool = createTool({
+    id: "showPlan",
+    description: showPlanDescription.function.description,
+    inputSchema: z.object({ content: z.string() }),
+    execute: async (input) =&gt; showPlan.execute(input?.context ?? input)
+});</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec wide">
+  <thead><tr><th>框架</th><th>只借 execute 的写法</th><th>注意</th></tr></thead>
+  <tbody>
+    <tr><td>Mastra</td><td><code>createTool({ id, description, inputSchema, execute: tool.execute })</code></td><td>参数可能在 <code>input.context</code>，先归一化</td></tr>
+    <tr><td>LangChain</td><td><code>tool(fn, { name, description, schema })</code> 里调 <code>tool.execute</code></td><td><code>zod</code> schema 与 JSON Schema 对齐</td></tr>
+    <tr><td>OpenAI Agents</td><td><code>tool({ name, description, parameters, execute })</code></td><td>审批流优先，别和桥接混用</td></tr>
+    <tr><td>AI SDK</td><td><code>tool({ description, inputSchema, execute })</code></td><td>不要同时开客户端工具</td></tr>
+    <tr><td>Pi</td><td><code>tools</code> 数组里的 <code>execute</code></td><td>Pi 自己发执行事件时不要再发</td></tr>
+  </tbody>
+  </table></div>
+  <div class="note" style="margin-top:14px"><b>只借 execute 不等于事件也归桥接</b>：如果框架自己会发工具事件，<code>CreateTool</code> 的 <code>execute</code> 仍会再发 pending / terminal。此时要么让框架适配器跳过这个工具名，要么改用第 05 节的静默等待。</div>
+</div>
+</section>
+
+<section class="block" id="case-events">
+  <div class="block-head"><span class="idx">05</span><h2>情况三：事件归属，一个 id 只能有一个来源</h2></div>
+  <div class="prose">
+  <p>这是接框架时最容易出错的地方。Mastra 的 <code>fullStream</code>、OpenAI Agents 的 <code>run_item_stream_event</code>、AI SDK 的 <code>fullStream</code>、LangChain 的 <code>on_tool_start/end</code> 本来就会发工具事件。你再用 <code>CreateTool</code> 包一层，同一个工具 id 就会出现两条 <code>pending</code>、两条 <code>success</code>。</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>框架已经发了什么</th><th>桥接层应该发什么</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td>什么都不发</td><td><code>pending</code> + <code>success/error</code>（<code>events:"all"</code>）</td><td>自研循环、没有工具事件的基础 Agent</td></tr>
+    <tr><td>只发 <code>pending</code></td><td>只发 <code>success/error</code>（<code>events:"terminal"</code>）</td><td>少数只上报开始的框架；需要把框架的 toolCallId 传进来</td></tr>
+    <tr><td><code>pending</code> 和 <code>success/error</code> 都发</td><td>什么都不发，只 <code>wait</code>（<code>events:"none"</code>）</td><td>Mastra / OpenAI / AI SDK / LangChain 这类原生事件流</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">推荐做法：<b>前端工具让桥接层当唯一事件源，框架适配器按工具名跳过该工具</b>。这样桥接生成的 id 从 pending 到 terminal 始终一致，也不依赖框架把 toolCallId 传进 execute。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">adapter.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>// 这些工具由桥接层发事件，框架的 tool-call / tool-result 映射要跳过
+const BRIDGE_TOOLS = new Set(["showPlan"]);
+
+case "tool-call":
+    if (BRIDGE_TOOLS.has(chunk.payload.toolName)) break;
+    ms.send({ type: "tool-call", status: "pending", ... });
+    break;
+
+case "tool-result":
+    if (BRIDGE_TOOLS.has(chunk.payload.toolName)) break;
+    ms.send({ type: "tool-call", status: "success", ... });
+    break;</pre></div>
+</div>
+  <div class="note" style="margin-top:14px"><b>后端工具反过来</b>：框架自己执行、自己发事件的后端工具，不要再包 <code>CreateTool</code>；只有框架不发工具事件时，才用 <code>wrapBackendTool</code> 补 pending / terminal。</div>
+</div>
+</section>
+
+<section class="block" id="s-06">
+  <div class="block-head"><span class="idx">06</span><h2>前端工具的边界</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>必须能 <code>await</code></b>：桥接靠“execute 不 resolve”暂停循环；框架若并行执行所有工具、且不等单个工具，就不成立。</li>
+    <li><b>原生中断优先</b>：LangGraph 用 <code>interrupt</code>，OpenAI Agents 用 approval；它们和桥接不要套在同一个工具上。</li>
+    <li><b>平台型不适用</b>：Coze 端插件不把执行权交给页面，走 <code>requires_action</code> / <code>submit_tool_outputs</code>，不要自定义 CreateTool。</li>
+    <li><b>多实例要换唤醒通道</b>：<code>globalThis[id]</code> 只在单进程有效；跨实例用 Map + Redis 或会话粘滞。</li>
+    <li><b>超时只对前端工具</b>：后端工具的超时请写在 <code>execute</code> 内部。</li>
+  </ul>
+  <p style="margin-top:14px">这一节的判断标准不是“框架流不流式”，而是“框架愿不愿意让一个工具长期不返回”。不愿意，就不要把前端工具硬接进去。</p>
+</div>
+</section>
+
+<section class="block" id="case-code">
+  <div class="block-head"><span class="idx">07</span><h2>完整可复制实现：create-tool.ts</h2></div>
+  <div class="prose">
+  <p>下面这份实现把桥接、前端工具、后端工具和回传端点放在一个文件里。它和 <code>@auipage/agent</code> 的 <code>CreateTool</code> 语义一致，但把 resolver 放在请求级 <code>Map</code>，更适合生产单实例；多实例把 Map 换成 Redis 即可。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">create-tool.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import type { StreamEvent, ToolDescription } from "@auipage/types";
+
+type Status = "success" | "error";
+type Args = Record&lt;string, unknown&gt;;
+type EventMode = "all" | "terminal" | "none";
+
+interface ToolResult {
+    result: unknown;
+    status: Status;
+}
+
+export interface MessageSender {
+    send(event: StreamEvent): void;
+}
+
+export interface ToolBridge extends MessageSender {
+    wait(id: string, timeout?: number): Promise&lt;ToolResult&gt;;
+    resolve(id: string, result: unknown, status?: Status): boolean;
+}
+
+interface Pending {
+    settle(result: unknown, status: Status): void;
+}
+
+let seq = 0;
+const nextId = (name: string) =&gt; name + "_" + Date.now() + "_" + (++seq);
+
+export function createBridge(send: MessageSender["send"]): ToolBridge {
+    const pending = new Map&lt;string, Pending&gt;();
+
+    return {
+        send,
+
+        wait(id, timeout = 0) {
+            return new Promise&lt;ToolResult&gt;((resolve) =&gt; {
+                let timer: ReturnType&lt;typeof setTimeout&gt; | undefined;
+
+                const settle = (result: unknown, status: Status) =&gt; {
+                    if (timer) clearTimeout(timer);
+                    pending.delete(id);
+                    resolve({ result, status });
+                };
+
+                pending.set(id, { settle });
+
+                if (timeout &gt; 0) {
+                    timer = setTimeout(() =&gt; {
+                        settle(new Error("前端工具调用超时：" + id), "error");
+                    }, timeout);
+                }
+            });
+        },
+
+        resolve(id, result, status = "success") {
+            const item = pending.get(id);
+            if (!item) return false;
+            pending.delete(id);
+            item.settle(result, status);
+            return true;
+        }
+    };
+}
+
+interface ClientToolOptions {
+    timeout?: number;
+    events?: EventMode;
+}
+
+export function createClientTool(
+    description: ToolDescription,
+    bridge: ToolBridge,
+    options: ClientToolOptions = {}
+) {
+    const timeout = options.timeout &amp;&amp; options.timeout &gt; 0 ? options.timeout : 0;
+    const events = options.events ?? "all";
+
+    return {
+        description,
+        async execute(args: Args = {}, meta: { id?: string } = {}) {
+            const id = meta.id || nextId(description.function.name);
+
+            if (events !== "all" &amp;&amp; !meta.id) {
+                throw new Error("events=" + events + " 需要把框架的 toolCallId 传进 meta.id");
+            }
+
+            // 先建 Promise，再发 pending：页面同步回传也不会丢 resolver
+            const waiting = bridge.wait(id, timeout);
+
+            if (events === "all") {
+                bridge.send({
+                    type: "tool-call", status: "pending",
+                    id, name: description.function.name,
+                    caller: "frontend", args
+                });
+            }
+
+            const outcome = await waiting;
+
+            if (events !== "none") {
+                bridge.send({
+                    type: "tool-call", status: outcome.status,
+                    id, name: description.function.name,
+                    caller: "frontend", args,
+                    result: outcome.result
+                });
+            }
+
+            if (outcome.status === "error") throw outcome.result;
+            return outcome.result;
+        }
+    };
+}
+
+export function wrapBackendTool(
+    tool: {
+        description: ToolDescription;
+        execute(args: Args): unknown | Promise&lt;unknown&gt;;
+    },
+    bridge: ToolBridge
+) {
+    return {
+        description: tool.description,
+        async execute(args: Args = {}) {
+            const name = tool.description.function.name;
+            const id = nextId(name);
+
+            bridge.send({
+                type: "tool-call", status: "pending",
+                id, name, caller: "backend", args
+            });
+
+            try {
+                const result = await tool.execute(args);
+                bridge.send({
+                    type: "tool-call", status: "success",
+                    id, name, caller: "backend", args, result
+                });
+                return result;
+            } catch (error) {
+                bridge.send({
+                    type: "tool-call", status: "error",
+                    id, name, caller: "backend", args,
+                    result: String(error)
+                });
+                throw error;
+            }
+        }
+    };
+}
+
+// 页面回传端点：和 adapter.response("tool-result", ...) 对接
+export function attachToolResultRoute(
+    app: { post(path: string, handler: (req: any, res: any) =&gt; void): void },
+    bridge: ToolBridge
+) {
+    app.post("/api/chat/tool-result", (req, res) =&gt; {
+        const { id, result } = req.body || {};
+        const status = req.body?.status === "error" ? "error" : "success";
+        const ok = id ? bridge.resolve(id, result, status) : false;
+
+        if (!ok) return res.status(409).json({ ok: false, error: "unknown id" });
+        res.json({ ok: true });
+    });
+}</pre></div>
+</div>
+  <p style="margin-top:14px">前端工具默认 <code>events:"all"</code>，桥接层是唯一事件源；框架适配器按工具名跳过该工具。若框架能稳定把 <code>toolCallId</code> 传进 <code>execute</code>，也可以改成 <code>events:"none"</code>，只等待、不发事件。</p>
+</div>
+</section>
+
+<section class="block" id="s-08">
+  <div class="block-head"><span class="idx">08</span><h2>验收清单</h2></div>
+  <div class="prose">
+  <ol>
+    <li>工具 description 的 <code>name</code> 与页面 <a class="term" href="../packages/core-utils.html#define-tool"><code>defineTool</code></a> 完全一致；</li>
+    <li>后端工具：流里先 <code>pending</code> 后同 id 的 <code>success/error</code>；</li>
+    <li>前端工具：页面能看到 pending，确认后同一个 id 收到 terminal，服务端继续；</li>
+    <li>框架适配器没有为桥接工具再发一遍 pending / terminal；</li>
+    <li>超时、重复回传（第二次 409）、页面关闭各走一次，服务端都不悬挂；</li>
+    <li>换多实例后，回传能唤醒对应请求（Map/Redis 生效）。</li>
+  </ol>
+  <p style="margin-top:14px">这六条过了，工具就是合规的；框架叫什么、工具工厂长什么样都不影响协议。</p>
+  <div class="note" style="margin-top:14px">桥接的 <code>ms</code>、事件顺序与三种唤醒通道的完整说明在 <a href="../guide/tools-bridge.html">第 29 页</a>；各框架怎么塞进自己的工具工厂，见对应对接页。</div>
+</div>
+</section>
+
+
+
+<nav class="pager">
+<a href="../guide/tools-frontend.html"><span class="dir">← 上一页</span><span class="name">前端执行</span></a>
+<a class="next" href="../guide/tools-bridge.html"><span class="dir">下一页 →</span><span class="name">桥接与唤醒</span></a>
+</nav>
+</main>
+<nav class="toc-rail" aria-label="本页目录">
+<div class="toc-rail-head"><span>本页目录</span><em>8 节</em></div>
+<ol><li><a class="toc-item" href="#case-overview" data-toc="case-overview"><i>01</i><span>先看结论：三种接法</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>CreateTool 到底做了什么</span></a></li><li><a class="toc-item" href="#case-direct" data-toc="case-direct"><i>03</i><span>情况一：直接复用，框架接受 { description, execute }</span></a></li><li><a class="toc-item" href="#case-factory" data-toc="case-factory"><i>04</i><span>情况二：只借 execute，套框架自己的工具工厂</span></a></li><li><a class="toc-item" href="#case-events" data-toc="case-events"><i>05</i><span>情况三：事件归属，一个 id 只能有一个来源</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>前端工具的边界</span></a></li><li><a class="toc-item" href="#case-code" data-toc="case-code"><i>07</i><span>完整可复制实现：create-tool.ts</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>验收清单</span></a></li></ol>
+<a class="toc-top" href="#main">↑ 回到顶部</a>
+</nav>
+
+</div>
+</div>
+<footer class="foot" id="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <span class="foot-kicker">agent web app framework</span>
+        <div class="foot-word">auipage<span>.</span></div>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <div class="col">
+          <h4>开始与教程</h4>
+          <a href="../index.html">总览</a>
+          <a href="../guide/start.html">跑起示例</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
+        </div>
+        <div class="col">
+          <h4>参考</h4>
+          <a href="../packages/fetch.html">@auipage/fetch</a>
+          <a href="../packages/model.html">@auipage/model</a>
+          <a href="../packages/agent.html">@auipage/agent</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
+          <a href="../read/index.html">源码解读（进阶）</a>
+        </div>
+        <div class="col">
+          <h4>生态</h4>
+          <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+        </div>
+      </nav>
+      <div class="foot-meta">
+        <span>MIT License</span>
+        <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
+        <span class="foot-ver">v0.2.1</span>
+      </div>
+    </div>
+  </footer>
+
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
+
+</body>
+</html>

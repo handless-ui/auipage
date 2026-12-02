@@ -1,0 +1,139 @@
+<!--meta {"title": "工具 · 前端执行", "desc": "defineTool 的 execute 与 render、卡片三态、stop/cancel，以及多实例与超时。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>工具 · 前端</span></div>
+<h1><em>Guide 27</em>工具 · 前端执行</h1>
+<p class="lede">有些事只有页面能做：弹窗确认、展示文件、读当前界面状态。这一章讲清楚 <code>execute</code> 和 <code>render</code> 的分工，以及“等人点按钮”这段时间里，两头各自在干什么。</p>
+<div class="badges"><span class="badge hi">defineTool</span><span class="badge">render</span><span class="badge">stop / cancel</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>什么时候必须放页面</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>必须页面</th><th>可以页面，但没必要</th></tr></thead>
+  <tbody>
+    <tr><td>弹窗确认、表单补充、选择文件</td><td>简单格式化（后端做更可信）</td></tr>
+    <tr><td>读取当前 DOM、滚动位置、本地存储</td><td>查数据库、调第三方 API</td></tr>
+    <tr><td>把结果直接画在界面上（预览、diff）</td><td>纯文本拼接</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">前端工具的真正价值是<b>“人”在回路里</b>：模型给参数，页面等人确认，再把人的决定回传给模型。不需要人参与的动作，放后端更快、更安全。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>defineTool：execute 准备数据，render 拿决定</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">page.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { defineTool, AuiPage } from "@auipage/core";
+
+const confirmDelete = defineTool({
+    name: "confirmDelete",
+    description: "删除前请用户确认",
+    parameters: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"]
+    },
+
+    execute({ path }) {
+        return path;                 // 交给 render 的原始数据
+    },
+
+    async render({ args, result, status }) {
+        // result 是 execute 的返回值；status 是它的执行状态
+        const ok = await showDialog("确认删除 " + result + "？");
+        return ok ? "用户确认删除" : "用户取消";   // 最终回传模型
+    }
+});
+
+const page = new AuiPage({
+    adapter: { /* 三个适配器 */ },
+    runtime: { /* 两个运行时 */ },
+    tools: [confirmDelete]
+});</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>阶段</th><th>在哪跑</th><th>产出</th></tr></thead>
+  <tbody>
+    <tr><td><code>execute</code></td><td>页面</td><td>给 <code>render</code> 用的数据，不影响模型</td></tr>
+    <tr><td><code>render</code></td><td>页面</td><td><b>最终回传模型的结果</b>；可返回 Promise</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">常见错误：把业务判断写在 <code>execute</code> 里、<code>render</code> 只负责弹个框。结果模型拿到的是 <code>execute</code> 的返回值，而不是用户的选择。<b><code>render</code> 的返回值才是答案</b>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>卡片三态：pending 是真实的等待</h2></div>
+  <div class="prose">
+  <p>服务端发出前端工具时，先给一条 <code>pending</code>，然后<b>停下等</b>。页面执行完，经 <code>response("tool-result")</code> 回传，服务端才继续写同一个响应。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">流里的顺序</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>{
+  "type": "tool-call", "status": "pending",
+  "id": "c1", "name": "confirmDelete", "caller": "frontend",
+  "args": { "path": "/tmp/a" }
+}
+
+// …页面弹窗，可能等 10 秒…
+
+{
+  "type": "tool-call", "status": "success",
+  "id": "c1", "name": "confirmDelete", "caller": "frontend",
+  "args": { "path": "/tmp/a" }, "result": "用户确认删除"
+}</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li>卡片在 <code>pending</code> 时就该出现，显示“等待确认”，而不是等结果回来才画。</li>
+    <li><code>success</code> / <code>error</code> 必须复用同一个 <code>id</code>；换 id 会变成两张卡。</li>
+    <li><code>render</code> 抛错时，状态记 error，错误文本回灌模型；不要让异常冒到 <code>sendMessage</code>。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>stop 与 cancel：办完了 vs 不要了</h2></div>
+  <div class="prose">
+  <p><code>execute</code> 的第二个参数是控制句柄，两个方法语义完全不同：</p>
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>调用</th><th>语义</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td><code>control.stop()</code></td><td>事情已经办完，不必再问模型</td><td>本轮标记 <code>stopped</code>，落库，<code>sendMessage</code> resolve</td></tr>
+    <tr><td><code>control.cancel()</code></td><td>用户不要了，整轮作废</td><td>中断请求、撤销界面、标记 <code>cancelled</code>，reject “已取消”</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">比如“导出文件”：文件已生成就可以 <code>stop()</code>，不必让模型再总结一段；用户点“取消导出”才 <code>cancel()</code>。用反了会出现“文件已下载但对话报错”，或“用户取消却仍落库”。</p>
+  <p>服务端场景没有这个句柄，调用前先判空——同一段工具代码可能被两端复用。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>多实例与超时</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>回传端点必须按 id 路由</b>。用全局 <code>globalThis[id]</code> 的单实例写法，在两个标签页 / 两个 <code>AuiPage</code> 同时跑时会互相覆盖；生产用 <code>Map&lt;id, resolver&gt;</code> 或带实例前缀的 key。</li>
+    <li><b>超时在服务端</b>。页面一直不点，服务端不能永久挂起；<code>CreateTool</code> 等不到回传会以 <code>"前端工具调用超时：" + 工具名</code> 收尾。</li>
+    <li><b>页面刷新等于放弃</b>。挂起的 Promise 随连接断开而消失，这一轮不会自动恢复；需要恢复就把“待确认”落库，下次进入时重放。</li>
+  </ul>
+  <p style="margin-top:14px">这三条都是“页面是易失的”带来的，不是实现缺陷。设计前端工具时，默认用户可能关页面、断网、切标签。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>最小验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li><code>pending</code> 卡片立刻出现，文案是“等待确认 / 处理中”；</li>
+    <li>点“确认”和“取消”，模型下一轮收到的文本不同；</li>
+    <li>页面不响应超过超时时间，服务端以超时错误收尾，不悬挂；</li>
+    <li>同时开两个页面实例，回传不会串到对方；</li>
+    <li>刷新页面后，旧卡片不会“复活”成可点击状态。</li>
+  </ol>
+  <p style="margin-top:14px">下一章把这些零散约定收成一套桥接方案：多框架、多语言、多实例都能对上的那种。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/tools-backend.html"><span class="dir">← 上一页</span><span class="name">工具 · 后端</span></a>
+<a class="next" href="{{base}}guide/create-tool.html"><span class="dir">下一页 →</span><span class="name">CreateTool</span></a>
+  </nav>

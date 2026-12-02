@@ -1,0 +1,148 @@
+<!--meta {"title": "前端内置智能体 · auipage 文档", "desc": "循环放浏览器的五条路线：直连模型、后端代理、浏览器 LangGraph、Pi streamProxy、本地模型；含 key 暴露边界与前端工具处理。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>前端内置</span></div>
+<h1><em>Guide · 对接</em>前端内置智能体</h1>
+<p class="lede">循环放在浏览器，页面就是“服务端”。好处是零后端、能直接读页面状态；代价是密钥、算力和历史都在用户设备上。</p>
+<div class="badges"><span class="badge hi">浏览器</span><span class="badge">五条路线</span><span class="badge">风险边界</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>五条路线</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>路线</th><th>循环在哪</th><th>Key</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td>浏览器直连模型</td><td>页面</td><td><b>暴露</b></td><td>本地 Demo、用户自带 key</td></tr>
+    <tr><td>后端代理模型</td><td>页面</td><td>安全</td><td>无 Agent 服务，但有一个薄代理</td></tr>
+    <tr><td>浏览器 LangGraph</td><td>页面</td><td>取决于模型节点</td><td>要图编排但不想上服务</td></tr>
+    <tr><td>Pi <code>streamProxy</code></td><td>页面 / 代理</td><td>安全</td><td>已经用 Pi，想复用它的循环</td></tr>
+    <tr><td>本地模型（WebLLM 等）</td><td>页面</td><td>无</td><td>离线、隐私数据不出机</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">“循环在页面”不等于“模型在页面”：除了本地模型，其余四条都要发网络请求。前端工具（读页面状态、弹窗）只在循环位于页面时才能直接执行。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>直连模型：最快也最危险</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">direct.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key // key 会出现在浏览器里
+    },
+    body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages,
+        stream: true
+    })
+});
+
+const reader = response.body!.getReader();
+// 后续按第 14 页的 readSSE 解析，yield { type:"text", text }
+</pre></div>
+</div>
+  <div class="note" style="margin-top:14px"><b>只要页面里出现 key，就等于公开</b>：浏览器历史、代理工具、截图、调试面板都能拿到。直连只适合“用户自己填 key”的工具，或完全本地的 Demo；公司产品不要用。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>后端代理：保留页面循环</h2></div>
+  <div class="prose">
+  <p>代理只做三件事：鉴权、转发、限流。循环仍然在页面，所以页面工具不需要回传通道，直接执行即可。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">proxy.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>app.post("/api/llm", async (req, res) =&gt; {
+    if (!req.user) return res.status(401).end(); // 先鉴权
+
+    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + process.env.OPENAI_API_KEY
+        },
+        body: JSON.stringify(req.body)
+    });
+
+    res.writeHead(upstream.status, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    });
+
+    for await (const chunk of upstream.body!) res.write(chunk);
+    res.end();
+});</pre></div>
+</div>
+  <p style="margin-top:14px">代理不做循环，所以不要在这里塞工具执行；它只负责“把 key 留在服务端”。限流按用户维度做，否则一个账号能刷穿额度。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>浏览器跑 Agent 框架</h2></div>
+  <div class="prose">
+  <p>LangGraph 和 Pi 都能在浏览器里编译运行，前提是模型节点走代理、不直接持有 key。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">browser-graph.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { StateGraph, MessagesAnnotation, MemorySaver } from "@langchain/langgraph";
+
+// 模型节点：请求自己的代理，而不是模型厂商
+async function modelNode(state: typeof MessagesAnnotation.State) {
+    const reply = await fetch("/api/llm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: state.messages, stream: false })
+    }).then((r) =&gt; r.json());
+
+    return { messages: [reply] };
+}
+
+export const graph = new StateGraph(MessagesAnnotation)
+    .addNode("model", modelNode)
+    .addEdge("__start__", "model")
+    .addEdge("model", "__end__")
+    .compile({ checkpointer: new MemorySaver() }); // 只存在内存，刷新即丢</pre></div>
+</div>
+  <p style="margin-top:14px">浏览器里的检查点是内存版，刷新页面历史就没了。要持久化就自己写 IndexedDB checkpointer，或者接受“每次刷新从零开始”。Pi 的 <code>streamProxy</code> 同理：它代理的是事件流，不是把 key 下发。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>前端工具：循环在页面才简单</h2></div>
+  <div class="prose">
+  <p>循环在页面时，模型返回 <code>tool_calls</code> 后可以直接调页面的 <code>tools_execute</code>，不需要 <code>globalThis</code>、不需要 HTTP 回传。适配器只要发 <code>tool-call pending</code>，再 <code>yield</code> 一个 <code>frontend</code> 归属的事件，剩下交给 <code>AuiPage</code>。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">adapter.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>// 伪代码：模型返回 tool_calls 后
+for (const call of calls) {
+    ms.send({
+        type: "tool-call", status: "pending",
+        id: call.id, name: call.function.name,
+        caller: "frontend",           // 关键：让页面执行
+        args: JSON.parse(call.function.arguments)
+    });
+}</pre></div>
+</div>
+  <p style="margin-top:14px">但“发完 pending 之后循环怎么继续”仍是问题：模型需要工具结果。两条选择——用 <code>createBridge</code> 等页面回传（等于把 <a href="{{base}}guide/tools-bridge.html">第 29 页</a> 的桥接搬进浏览器），或只做文本对话、不挂工具。</p>
+  <div class="note" style="margin-top:14px"><b>没有免费的暂停</b>：前端工具能暂停，是因为执行函数一直不 resolve。循环在页面时也一样，别以为换了位置就自动有中断能力。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>什么时候不值得</h2></div>
+  <div class="prose">
+  <ul>
+    <li>需要多端同步历史——浏览器存储换设备就断；</li>
+    <li>需要审计、限流、计费——循环在用户手里，服务端管不到；</li>
+    <li>需要调用内部 API——页面拿不到内网凭据；</li>
+    <li>上下文很长——浏览器内存和并发都吃紧。</li>
+  </ul>
+  <p>命中任意两条，回到服务端方案：第 14 页自研，或 16–22 的框架。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-any-language.html"><span class="dir">← 上一页</span><span class="name">多语言服务端</span></a>
+<a class="next" href="{{base}}guide/tools-backend.html"><span class="dir">下一页 →</span><span class="name">工具 · 后端</span></a>
+  </nav>

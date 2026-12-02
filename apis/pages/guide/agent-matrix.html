@@ -1,0 +1,130 @@
+<!--meta {"title": "智能体写在哪 · auipage 文档", "desc": "服务端自研、@auipage/agent、Mastra、LangChain 家族、Pi、AI SDK、OpenAI SDK、CrewAI、Coze、平台型、多语言服务端、前端内置：12 类接法的定位、矩阵与选型。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>总览</span></div>
+<h1><em>Guide · 对接</em>智能体写在哪：12 类接法</h1>
+<p class="lede">接智能体不是“接一个 SDK”，而是先回答三个问题：循环在哪跑、工具在哪执行、历史存在哪。答案定了，框架只是翻译层。</p>
+<div class="badges"><span class="badge hi">12 类</span><span class="badge">服务端</span><span class="badge">前端</span><span class="badge">平台</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>先分清三件事</h2></div>
+  <div class="prose">
+  <p>所有智能体接入的差异，最终都收敛到三个位置：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>问题</th><th>放在服务端</th><th>放在页面</th><th>影响</th></tr></thead>
+  <tbody>
+    <tr><td><b>循环在哪</b>（谁反复调模型、处理 tool_calls）</td><td>密钥安全、可多端复用、可持久化</td><td>零后端、离线可用</td><td>决定你有没有后端、能不能用前端工具</td></tr>
+    <tr><td><b>工具在哪执行</b></td><td>能读库、调内部 API</td><td>能拿页面状态、弹窗确认</td><td>决定 <code>caller</code> 是 <code>backend</code> 还是 <code>frontend</code></td></tr>
+    <tr><td><b>历史存在哪</b></td><td>数据库、可多端同步</td><td>localStorage / IndexedDB</td><td>决定刷新后还在不在、能不能换设备</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">三者可以不同组合。最常见的错误是“循环在服务端，却想让页面执行工具，又没做回传通道”——结果就是服务端一直等，页面一直显示执行中。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>四形态：不是只有“后端智能体”</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>形态</th><th>循环</th><th>密钥</th><th>历史</th><th>典型</th></tr></thead>
+  <tbody>
+    <tr><td><b>服务端自研</b></td><td>你的 Node / Python / Java 服务</td><td>安全</td><td>你的库</td><td>已有业务后端，想自己控循环</td></tr>
+    <tr><td><b>服务端框架</b></td><td>@auipage/agent、Mastra、LangChain 家族、Pi、AI SDK、OpenAI SDK、CrewAI</td><td>安全</td><td>框架或你的库</td><td>正式产品，要工具与多轮</td></tr>
+    <tr><td><b>平台型</b></td><td>Coze、Dify、FastGPT、百炼</td><td>平台托管</td><td>平台会话</td><td>智能体已在平台上，只想嵌进页面</td></tr>
+    <tr><td><b>前端内置</b></td><td>浏览器里的 Agent / 模型调用</td><td><b>会暴露</b></td><td>本地存储</td><td>Demo、内部工具、本地文件处理</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><b>混合形态</b>也属于服务端形态：循环在页面跑，但模型请求经后端代理（密钥不出服务端）。它解决的是“没有智能体服务、但也不想暴露 key”的中间场景，安全性取决于代理有没有做鉴权和限流。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>12 类框架矩阵</h2></div>
+  <div class="prose">
+  <p>下表是“接哪个、去哪看”的总索引。同一个框架在不同版本里事件名会变，具体映射表以各页页首的版本注记为准。</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>框架</th><th>运行位置</th><th>流式入口</th><th>工具定义</th><th>前端工具</th><th>适配页</th></tr></thead>
+  <tbody>
+    <tr><td>自研循环</td><td>任意语言</td><td>自己写 SSE</td><td>自己定义</td><td>可（挂起 execute）</td><td><a href="{{base}}guide/agent-custom.html">14</a></td></tr>
+    <tr><td>@auipage/agent</td><td>Node / TS</td><td><code>Agent.generate</code> + <code>MessageStream</code>（core）</td><td><code>AgentTool</code> / <code>CreateTool</code></td><td>原生</td><td><a href="{{base}}guide/agent-auipage.html">15</a></td></tr>
+    <tr><td>Mastra</td><td>Node / TS</td><td><code>agent.stream().fullStream</code></td><td><code>createTool</code></td><td>可（execute 等桥接）</td><td><a href="{{base}}guide/agent-mastra.html">16</a></td></tr>
+    <tr><td>LangChain</td><td>Node / TS</td><td><code>createAgent</code> + <code>streamEvents</code></td><td><code>tool(zod)</code></td><td>可（tool 里等桥接）</td><td><a href="{{base}}guide/agent-langchain.html">17</a></td></tr>
+    <tr><td>LangGraph</td><td>Node / TS（也可浏览器）</td><td><code>streamEvents</code> / <code>streamMode: "tools"</code></td><td>工具节点</td><td>原生 <code>interrupt</code></td><td><a href="{{base}}guide/agent-langchain.html">17</a></td></tr>
+    <tr><td>DeepAgent</td><td>Node / TS</td><td>LangGraph graph + <code>subagents</code> 投影</td><td>内置 task / subagent</td><td>部分（靠 interrupt）</td><td><a href="{{base}}guide/agent-langchain.html">17</a></td></tr>
+    <tr><td>Pi</td><td>Node / TS（可浏览器）</td><td><code>pi-agent-core</code> 事件流</td><td><code>tools</code> 数组</td><td>可（execute 等桥接）</td><td><a href="{{base}}guide/agent-pi.html">18</a></td></tr>
+    <tr><td>Vercel AI SDK</td><td>Node / TS + 浏览器</td><td><code>streamText().fullStream</code></td><td><code>tool()</code></td><td>可（客户端工具）</td><td><a href="{{base}}guide/agent-ai-sdk.html">19</a></td></tr>
+    <tr><td>OpenAI Agents SDK</td><td>Node / TS</td><td><code>run(..., { stream: true })</code></td><td><code>functionTool</code></td><td>可（approval）</td><td><a href="{{base}}guide/agent-openai.html">20</a></td></tr>
+    <tr><td>CrewAI</td><td>Python</td><td><code>Crew(stream=True).akickoff()</code> 的 <code>StreamFrame</code></td><td><code>@tool</code></td><td>需自建回传</td><td><a href="{{base}}guide/agent-crewai.html">21</a></td></tr>
+    <tr><td>Coze</td><td>平台</td><td><code>v3/chat</code> SSE</td><td>平台内定义</td><td>端插件（<code>requires_action</code>）</td><td><a href="{{base}}guide/agent-coze.html">22</a></td></tr>
+    <tr><td>其他平台</td><td>平台</td><td>平台 SSE / OpenAI 兼容</td><td>平台内定义</td><td>多数不可</td><td><a href="{{base}}guide/agent-platform.html">23</a></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">还有两类不属于“框架”，但同样常接：<b><a href="{{base}}guide/agent-any-language.html">多语言服务端</a></b>（24，只讲服务端契约，Python / Java / Go 示例）、<b><a href="{{base}}guide/agent-frontend.html">前端内置</a></b>（25，浏览器里跑循环的五种方案）。LangChain、LangGraph、DeepAgent 因为共用同一套流式底座，合并在一页（17）。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>三条硬约束，所有框架都一样</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>事件协议</b>：不管框架内部有多少种事件，出站只能有 <code>text</code> / <code>thinking</code> / <code>loading</code> / <code>tool-call</code> 四类。<code>@auipage/core</code> 不认框架名，只认这四类。</li>
+    <li><b>工具描述同一份</b>：模型看到的必须是 <code>ToolDescription</code>（<code>type: "function"</code> + JSON Schema）。用 zod、Pydantic、平台 DSL 都行，最后要转成这一份；<code>name</code> 必须与页面注册的工具完全一致。</li>
+    <li><b>历史可转</b>：页面历史是富片段，发给模型前由 <code>toModelMessages</code> 转成“纯文本 + 已结束的 tool_calls”。框架要么接受 OpenAI 风格消息，要么你写一层转换。</li>
+  </ul>
+  <p>这三条满足之后，换框架 = 换 <code>ChatTransport.run</code> 里的翻译代码，页面、工具、历史都不用动。这也是后面每个框架页只写“映射表 + 适配器”的原因。</p>
+  <div class="note" style="margin-top:14px">
+    <b>服务端与语言无关</b>：框架只要求你的服务能“逐条吐 SSE + 收 tool-result 回传”。Python、Java、Go 都能接，不需要装 JS 包。完整的 6 条服务端条件见第 24 页。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>怎么选：按约束，不按流行度</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>你的情况</th><th>推荐</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td>已有 Node 服务，要前后端工具</td><td>@auipage/agent</td><td><code>CreateTool</code> 原生桥接，少写一层</td></tr>
+    <tr><td>团队已用 Mastra</td><td>Mastra</td><td>只做事件映射，不动现有 agent</td></tr>
+    <tr><td>要图编排、断点恢复</td><td>LangGraph</td><td><code>interrupt</code> 与检查点成熟</td></tr>
+    <tr><td>要深任务、子智能体</td><td>DeepAgent</td><td>内置规划与委派</td></tr>
+    <tr><td>Python 团队 / 已有 FastAPI</td><td>LangGraph Python 或 CrewAI</td><td>按服务端契约输出，前端零改动</td></tr>
+    <tr><td>智能体已在 Coze / Dify</td><td>平台型</td><td>接平台 API，别重复造循环</td></tr>
+    <tr><td>要自己控循环</td><td>自研 + 通用桥接</td><td>最少依赖，最容易排查</td></tr>
+    <tr><td>没有后端、只是 Demo</td><td>前端内置</td><td>快，但要接受 key 暴露</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">如果一个场景同时命中多行，优先选“循环离工具最近”的那个：工具在服务端就在服务端跑循环；工具大量依赖页面状态，就考虑前端或桥接。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>为什么 core 能接所有框架</h2></div>
+  <div class="prose">
+  <p><code>@auipage/core</code> 不依赖 <code>@auipage/agent</code>，也不依赖 <code>@auipage/model</code>。它只做两件事：调 <code>ChatTransport.run()</code>，消费异步生成器；在需要时调 <code>ChatTransport.response()</code> 回传工具结果。</p>
+  <p>所以在 <code>AuiPage</code> 眼里，“自定义智能体”和“@auipage/agent”没有区别，都是“一个能产出四类片段的函数”。这也是为什么文档把协议页放在所有框架页之前：<b>先有契约，后有适配</b>。</p>
+  <div class="note" style="margin-top:14px">
+    <b>不要为了接框架改 core</b>：所有差异都应该收敛在 <code>run</code> 这个生成器里。core 一旦开始认识“Mastra 事件”或“Coze 事件”，它就不再是框架无关的了。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>阅读路径</h2></div>
+  <div class="prose">
+  <p>建议按这个顺序读，不要跳：</p>
+  <ol>
+    <li><b>13 事件协议</b>：先知道页面到底吃什么；</li>
+    <li><b>28 CreateTool</b>：工具描述、三种接法、事件归属，先解决“工具怎么定义”；</li>
+    <li><b>29 工具桥接</b>：<code>ms</code>、唤醒通道、多实例，这是前后端工具的公共底座；</li>
+    <li><b>14 自研智能体</b>：最短闭环，把协议跑通；</li>
+    <li><b>15 @auipage/agent</b>：原生实现，作为对照；</li>
+    <li><b>16–24 各框架</b>：按你的技术栈挑一页，只看映射表和适配器；</li>
+    <li><b>25 前端内置</b>：确认你的场景是否真的适合把循环放浏览器。</li>
+  </ol>
+  <p>只想先跑起来、不关心原理：直接看 15 的最小闭环，再回头补 13。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/compose.html"><span class="dir">← 上一页</span><span class="name">选包与组合</span></a>
+<a class="next" href="{{base}}guide/protocol.html"><span class="dir">下一页 →</span><span class="name">事件协议</span></a>
+  </nav>

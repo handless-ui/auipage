@@ -1,10 +1,10 @@
 <!--meta {"title": "@auipage/fetch · auipage 文档", "desc": "跨端流式 fetch 的用法、事件与 SSE 自动解析规则。", "section": "packages", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>包</span><span class="sep">/</span><span>@auipage/fetch</span></div>
-<h1><em>Package 08</em>@auipage/fetch</h1>
+<h1><em>Reference 30</em>@auipage/fetch</h1>
 <p class="lede">跨端流式 fetch：Node 下走 <code>http</code>/<code>https</code>，浏览器下走原生 fetch + ReadableStream，自动适配；SSE 响应自动按事件缓冲解析。</p>
-<div class="badges"><span class="badge">fetch</span><span class="badge">0.2.0</span><span class="badge">浏览器 + Node</span></div></div>
+<div class="badges"><span class="badge">fetch</span><span class="badge">0.2.1</span><span class="badge">浏览器 + Node</span></div></div>
 <div class="pkgbar">
-  <div><span class="k">版本</span><span class="v">0.2.0</span></div>
+  <div><span class="k">版本</span><span class="v">0.2.1</span></div>
   <div><span class="k">依赖</span><span class="v">无运行时依赖</span></div>
   <div><span class="k">位置</span><span class="v">packages/fetch</span></div>
 </div>
@@ -30,6 +30,17 @@ fetch({
     .catch(err =&gt; console.error(err));</pre></div>
 </div>
   <p style="margin-top:14px"><code>res</code> 上还能读到 <code>status</code>、<code>ok</code>（2xx 为 true）、<code>headers</code>，以及 <code>res.header(name)</code>、<code>res.cancel()</code><span class="ver new">0.2.0 新增</span>。</p>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>FetchOptions</th><th>类型</th><th>默认</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>url</code></td><td><code>string</code></td><td>必填</td><td>请求地址</td></tr>
+    <tr><td><code>method</code></td><td><code>string</code></td><td><code>"GET"</code></td><td>HTTP 方法</td></tr>
+    <tr><td><code>headers</code></td><td><code>Headers | Record&lt;string, string&gt;</code></td><td><code>{}</code></td><td>请求头；浏览器 <code>Headers</code> 与普通对象都接受</td></tr>
+    <tr><td><code>body</code></td><td><code>string | ArrayBufferView | Record&lt;string, unknown&gt; | null</code></td><td>不传</td><td>普通对象自动 <code>JSON.stringify</code>；字符串/二进制原样发送。它不会自动加 <code>Content-Type: application/json</code>，需要自己放进 <code>headers</code></td></tr>
+    <tr><td><code>timeout</code></td><td><code>number</code></td><td><code>0</code>（不限）</td><td>毫秒；到点 abort 并触发 <code>error</code></td></tr>
+    <tr><td><code>signal</code></td><td><code>AbortSignal | null</code></td><td><code>null</code></td><td>外部取消；abort 后同样走 <code>error</code></td></tr>
+  </tbody>
+</table></div>
 </div>
 </section>
 
@@ -99,6 +110,6 @@ fetch({ url, method: "POST", body, timeout: 30000, signal: controller.signal })
 </section>
 
 <nav class="pager">
-<a href="{{base}}guide/ui.html"><span class="dir">← 上一页</span><span class="name">换界面</span></a>
+<a href="{{base}}packages/index.html"><span class="dir">← 上一页</span><span class="name">API 索引</span></a>
 <a class="next" href="{{base}}packages/model.html"><span class="dir">下一页 →</span><span class="name">@auipage/model</span></a>
   </nav>

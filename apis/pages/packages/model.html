@@ -1,10 +1,10 @@
 <!--meta {"title": "@auipage/model · auipage 文档", "desc": "OpenAI 风格 chat/completions 封装：实例、签名与工具调用。", "section": "packages", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>包</span><span class="sep">/</span><span>@auipage/model</span></div>
-<h1><em>Package 09</em>@auipage/model</h1>
+<h1><em>Reference 31</em>@auipage/model</h1>
 <p class="lede">OpenAI 风格 <code>chat/completions</code> 的流式封装：请求拼装、SSE 增量解析、工具调用切片拼接，同协议的其他服务（DeepSeek 等）直接换 <code>baseURL</code> 即可。</p>
-<div class="badges"><span class="badge">model</span><span class="badge">0.2.0</span><span class="badge">OpenAI 协议</span></div></div>
+<div class="badges"><span class="badge">model</span><span class="badge">0.2.1</span><span class="badge">OpenAI 协议</span></div></div>
 <div class="pkgbar">
-  <div><span class="k">版本</span><span class="v">0.2.0</span></div>
+  <div><span class="k">版本</span><span class="v">0.2.1</span></div>
   <div><span class="k">依赖</span><span class="v">@auipage/fetch</span></div>
   <div><span class="k">位置</span><span class="v">packages/model</span></div>
 </div>
@@ -22,8 +22,19 @@ const model = new Model({
     baseURL: "https://api.deepseek.com/v1"      // 请求时拼接 /chat/completions
 });</pre></div>
 </div>
-</div>
-</section>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>ModelConfig</th><th>类型</th><th>默认</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td><code>string</code></td><td>必填</td><td>请求体里的 <code>model</code></td></tr>
+    <tr><td><code>apiKey</code></td><td><code>string</code></td><td>必填</td><td>写入 <code>Authorization: Bearer ...</code></td></tr>
+    <tr><td><code>baseURL</code></td><td><code>string</code></td><td>必填</td><td>末尾斜杠会被去掉，再拼 <code>/chat/completions</code></td></tr>
+    <tr><td><code>temperature</code></td><td><code>number</code></td><td>不写</td><td>采样温度；构造时设置后作为每次请求的默认值，见下方优先级</td></tr>
+    <tr><td><code>topP</code></td><td><code>number</code></td><td>不写</td><td>映射为请求体 <code>top_p</code></td></tr>
+    <tr><td><code>maxTokens</code></td><td><code>number</code></td><td>不写</td><td>映射为请求体 <code>max_tokens</code></td></tr>
+    <tr><td><code>timeout</code></td><td><code>number</code></td><td>不限制</td><td>请求超时毫秒数；构造值可被单次 <code>params.timeout</code> 覆盖</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>优先级：</b><code>completions({ temperature, topP, maxTokens, timeout })</code> 显式传入时优先；否则用构造器上的同名字段；都没有就不写进请求体。0.2.1 起 <code>CompletionsParams</code> 通过 <code>@auipage/types</code> 的 <code>ModelSamplingParams</code> 声明这三个采样字段，与运行时行为一致，TS 下可以直接单次传入<span class="ver fix">0.2.1 修复</span>。</p>
 
 <section class="block">
   <div class="block-head"><span class="idx">02</span><h2>completions 签名</h2></div>
@@ -33,10 +44,13 @@ const model = new Model({
   <div class="code-body"><pre>model.completions(
     {
         messages: ChatMessage[],   // OpenAI 格式消息
-        tools?: Tool[],            // 可选，默认 []；自动取每项 description 作为 tools 提交
+        tools?: Array&lt;{ description: ToolDescription }&gt;, // 可选，默认 []；取每项 description 作为 tools 提交
         stream?: boolean,          // 默认 false
+        temperature?: number,      // 可选，采样温度；覆盖构造器默认值
+        topP?: number,             // 可选，映射为 top_p；覆盖构造器默认值
+        maxTokens?: number,        // 可选，映射为 max_tokens；覆盖构造器默认值
         timeout?: number,          // 可选，毫秒；到点中止并 reject
-        signal?: AbortSignal       // 可选，外部取消
+        signal?: AbortSignal | null // 可选，外部取消
     },
     logback?,                      // (delta: string) =&gt; void     正文增量
     thinkback?                     // (reasoning: string) =&gt; void  推理过程增量
@@ -95,7 +109,7 @@ const model = new Model({
     <tr><td>只要非流式</td><td>原生 <code>fetch</code> 一次 POST</td><td>没有增量回调，但代码最短</td></tr>
   </tbody>
 </table></div>
-  <p style="margin-top:14px">适合“想零依赖、又要一个能直接跑的 OpenAI 兼容客户端”。已经在用官方 SDK 的项目，没有必要为了统一而换掉。</p>
+  <p style="margin-top:14px">适合“不引第三方依赖、又要一个能直接跑的 OpenAI 兼容客户端”。已经在用官方 SDK 的项目，没有必要为了统一而换掉。</p>
 </div>
 </section>
 

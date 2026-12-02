@@ -3,18 +3,19 @@
  */
 import type {
     ChatMessage,
+    ModelSamplingParams,
     ModelToolCall,
     ToolDescription
 } from "@auipage/types";
 
 /** completions 入参（对应底层请求体中本包负责拼装的部分） */
-export interface CompletionsParams {
+export interface CompletionsParams extends ModelSamplingParams {
     messages: ChatMessage[];
     /** 工具列表，每项携带一个标准 description，发请求时自动取 .description */
     tools?: Array<{ description: ToolDescription }>;
     /** 是否流式请求，默认 false */
     stream?: boolean;
-    /** 请求超时毫秒数，缺省表示不限制 */
+    /** 请求超时毫秒数，缺省表示不限制；显式传入时覆盖构造器默认值 */
     timeout?: number;
     /** 外部取消信号 */
     signal?: AbortSignal | null;

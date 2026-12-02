@@ -32,7 +32,7 @@ const ROOT = path.resolve(SRC, '..');
 const OUT = path.join(ROOT, 'docs');
 
 const BANNER =
-  '<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs 重新生成。 -->';
+  '<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->';
 
 const flag = (name) => {
   const args = process.argv.slice(2);
@@ -325,6 +325,34 @@ function collectLinks(html) {
   return links;
 }
 
+/** 术语 -> 定义页。只处理独立的 <code>Term</code>，代码块里的不碰。 */
+const TERM_LINKS = {
+  ContentPart: 'guide/protocol.html#content-part',
+  ChatTransportAdapter: 'packages/core-ports.html#chat-transport-adapter',
+  MessageHistoryAdapter: 'packages/core-ports.html#message-history-adapter',
+  ThreadListAdapter: 'packages/core-ports.html#thread-list-adapter',
+  ChatContentRuntime: 'packages/core-ports.html#chat-content-runtime',
+  ThreadListRuntime: 'packages/core-ports.html#thread-list-runtime',
+  AuiPage: 'packages/core-auipage.html#aui-page',
+  defineTool: 'packages/core-utils.html#define-tool',
+  generator: 'packages/core-utils.html#generator',
+  toModelMessages: 'packages/core-utils.html#to-model-messages',
+};
+
+function linkTerms(html, base, rel) {
+  return html.split(/(<pre[\s\S]*?<\/pre>)/g).map((chunk, i) => {
+    if (i % 2) return chunk;
+    return chunk.replace(/<code>([^<]+)<\/code>/g, (all, text) => {
+      const href = TERM_LINKS[text.trim()];
+      if (!href) return all;
+      const hash = href.indexOf('#') >= 0 ? href.slice(href.indexOf('#')) : '';
+      const page = href.split('#')[0];
+      const target = /^https?:/i.test(href) ? href : (page === rel && hash ? hash : base + href);
+      return `<a class="term" href="${target}"><code>${text}</code></a>`;
+    });
+  }).join('');
+}
+
 /* ---------------------------------------------------------------- 源码片段注入 */
 
 /** 占位符前后缀：注入的代码先换成标记，避开模板引擎的 {{ }} */
@@ -488,6 +516,9 @@ function build() {
         return all.replace(inner, inner.replace(hit, `$1${toc.sub}`));
       });
     }
+
+    // 把正文里独立的类型名接到定义页；代码块由 linkTerms 自己跳过
+    html = linkTerms(html, ctx.base, rel);
 
     html = html.replace(/^(<!DOCTYPE html>\s*\n)/i, `$1${BANNER}\n`);
     if (!html.endsWith('\n')) html += '\n';

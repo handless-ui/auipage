@@ -28,3 +28,11 @@ v0.2.0:
         6、task:end 增加 by（user / tool），取消时另带 displayed，列出已显示条目供界面撤销
         7、工具 execute / render 拿到任务控制句柄，可直接 stop() / cancel() 结束整轮
         8、取消信号经 context.signal 透传，Agent / model 均支持中断
+v0.2.1:
+    date:2026-12-02
+    changes:
+      - 修复bug:
+        1、修复 @auipage/model 的 CompletionsParams 类型声明错误
+          （ 缺少 temperature/topP/maxTokens 字段，运行时已读取但 TS 无法单次传入错误 ）
+      - 优化改造:
+        1、@auipage/types 新增 ModelSamplingParams，ModelConfig 与 CompletionsParams 共用采样字段定义

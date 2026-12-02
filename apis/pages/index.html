@@ -1,53 +1,99 @@
-<!--meta {"title": "auipage · 智能体网页应用开发框架", "desc": "不绑定模型、不绑定 UI 框架的智能体网页开发框架。五章教程从零写起，每个包都可以换成你自己的实现。", "section": "home", "demos": false, "toc": false}-->
+<!--meta {"title": "auipage · 智能体应用框架", "desc": "不绑定模型、不绑定 UI 框架的智能体应用框架。AuiPage 管状态流转，模型、存储、UI 从端口接入；Vue / React 有官方组件库。", "section": "home", "demos": false, "toc": false}-->
 <section class="hero">
   <div class="hero-inner">
     <div>
       <div class="kicker">agent web app framework</div>
-      <h1>让网页长出，<br><span>会做事的智能体</span>。</h1>
+      <h1>让智能体应用，<br><span>长在一套框架上</span>。</h1>
       <p class="lede">
-        auipage 是一个智能体网页开发框架：把对话循环、工具调用、流式状态和会话历史收进一套可替换的流程；
-        你只写界面和业务。
+        auipage 是智能体应用框架：<code>AuiPage</code> 收住对话循环、工具调用、流式拼接和会话历史；
+        模型、存储、界面都通过端口接入，可以随时替换。
       </p>
       <div class="hero-actions">
-        <a class="btn" href="{{base}}guide/zero-dep.html">从零开始</a>
+        <a class="btn" href="{{base}}guide/install.html">安装与结构</a>
         <a class="btn btn-ghost" href="{{base}}guide/start.html">跑起示例</a>
+      </div>
+      <div class="first-visit">
+        <b>第一次来？</b>
+        <p><strong>auipage</strong> 管住对话状态机、工具循环和流式拼接，模型、存储、UI 都从端口接入。先跑通一条消息，再决定接什么；不想手写界面，可以直接用官方 Vue / React 组件库。</p>
+        <a href="#official-bindings">看官方组件库 →</a>
       </div>
     </div>
     <div class="topo hero-map">
-      <div class="topo-kicker">one request / the whole flow</div>
+      <div class="topo-kicker">one request / framework layers</div>
       <h2>一次请求，怎么走</h2>
-      <div class="flowmap">
-        <div class="fm-node fm-ui">
-          <span class="fm-tag">界面 · runtime</span>
-          <b>对话 + 历史列表</b>
-          <em>流式输出 · 工具卡 · ThreadList</em>
+      <div class="fwmap">
+        <div class="fw-node is-port">
+          <span class="fw-side">PORT 01<br>你的</span>
+          <div class="fw-main">
+            <b>UI Runtime</b>
+            <em>Composer · ThreadList · 你的 CSS</em>
+          </div>
         </div>
-        <div class="fm-arrow fm-right"><i>→</i><span>输入<br>事件</span></div>
-        <div class="fm-node fm-core">
-          <span class="fm-tag">core · agent</span>
-          <b>AuiPage</b>
-          <em>会话 · 历史 · 流式拼接 · 工具循环</em>
+        <div class="fw-link">
+          <span><i>↓</i>sendMessage</span>
+          <span class="is-return"><i>↑</i>part / state</span>
         </div>
 
-        <div class="fm-arrow fm-up"><i>↑</i><span>SSE<br>回传</span></div>
-        <div class="fm-loop"><b>LOOP</b><span>一轮请求</span></div>
-        <div class="fm-arrow fm-down"><i>↓</i><span>请求<br>落库</span></div>
-
-        <div class="fm-node fm-ext">
-          <span class="fm-tag">外部 · 可换</span>
-          <b>模型 / 存储</b>
-          <em>OpenAI 兼容 · DB · 远端</em>
+        <div class="fw-node is-core">
+          <span class="fw-side">FRAMEWORK<br>状态源</span>
+          <div class="fw-main">
+            <b>AuiPage · @auipage/core</b>
+            <em>会话 · 历史 · 流式拼接 · 工具循环</em>
+          </div>
         </div>
-        <div class="fm-arrow fm-left"><i>←</i><span>调用<br>读写</span></div>
-        <div class="fm-node fm-adapter">
-          <span class="fm-tag">接缝 · 你的实现</span>
-          <b>Adapter</b>
-          <em>Chat / MessageHistory</em>
+        <div class="fw-link">
+          <span><i>↓</i>run()</span>
+          <span class="is-return"><i>↑</i>part</span>
+        </div>
+
+        <div class="fw-node is-port">
+          <span class="fw-side">PORT 02<br>你的</span>
+          <div class="fw-main">
+            <b>ChatTransport / MessageHistory / ThreadList</b>
+            <em>HTTP · SSE · WebSocket · DB 由你决定</em>
+          </div>
+        </div>
+        <div class="fw-link">
+          <span><i>↓</i>HTTP / DB</span>
+          <span class="is-return"><i>↑</i>SSE / tool</span>
+        </div>
+
+        <div class="fw-node is-port">
+          <span class="fw-side">PORT 03<br>可选</span>
+          <div class="fw-main">
+            <b>Agent / Model / Store</b>
+            <em>OpenAI 兼容 · 任意 Agent · 也可以不用</em>
+          </div>
         </div>
       </div>
       <div class="topo-foot">
-        真正只有一份的，是 AuiPage 的状态流转；<br>
-        其余三段都能拆掉，换成你自己的实现。
+        AuiPage 是唯一状态源。<br>
+        界面、适配器、后端都是可替换端口。<br>
+        工具结果经 Adapter 回 core，再交给 Runtime。
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="binding-section" id="official-bindings">
+  <div class="wrap">
+    <div class="binding-board">
+      <div class="bb-copy">
+        <span class="bb-kicker">OFFICIAL BINDINGS</span>
+        <h2>Vue / React 项目，用官方组件库。</h2>
+        <p>同一套 <code>@auipage/core</code>，官方组件库替你接好 Provider、store 与组件树；适配器仍然由你接后端。</p>
+      </div>
+      <div class="bb-links">
+        <a class="bb-card is-vue" href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">
+          <span class="bb-tag">VUE 3</span>
+          <div><b>@auipage/vue</b><em>Provider · reactive store · slots</em></div>
+          <i>→</i>
+        </a>
+        <a class="bb-card is-react" href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">
+          <span class="bb-tag">REACT</span>
+          <div><b>@auipage/react</b><em>Provider · store · render-prop</em></div>
+          <i>→</i>
+        </a>
       </div>
     </div>
   </div>
@@ -58,7 +104,7 @@
     <div class="section-head"><span class="no">01</span><h2>没有一个包是必须的</h2><span class="hint">先用最少的依赖把事情做成</span></div>
 <div class="pkgmap">
       <div class="pkgmap-head">
-        <div class="pkgmap-title"><span class="pkgmap-kicker">WIRING</span><b>四个包的真实关系</b></div>
+        <div class="pkgmap-title"><span class="pkgmap-kicker">WIRING</span><b>四个运行时包的真实关系</b></div>
         <div class="pkgmap-legend"><span><i class="lg-solid"></i>依赖</span><span><i class="lg-dash"></i>可替换</span></div>
       </div>
       <p class="pkgmap-lede">上半段是模型调用链，下半段是页面状态主干。core 不依赖任何模型包，只负责把两边接起来。</p>
@@ -173,26 +219,84 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="section" id="request-sequence">
     <div class="section-head"><span class="no">03</span><h2>一条消息走完的路</h2></div>
-    <div class="code">
-  <div class="code-head"><span class="file">flow</span><button data-copy="">复制</button></div>
-  <div class="code-body"><pre>用户输入
-   │
-   ├─ ChatTransportAdapter.run()      发起一轮对话，返回 AsyncGenerator
-   │      ▲  这里可以放任何东西：Agent、官方 SDK、甚至一个假的流
-   │      │
-   │      └─ Agent.generate()          模型请求 → 工具调用 → 结果回灌 → 继续生成
-   │             ├─ Model.completions()  SSE 增量、推理过程、tool_calls
-   │             └─ fetch()             跨端流式读取 + SSE 事件切分
-   │
-   ├─ 片段逐条 yield 给 AuiPage
-   │      ├─ text / thinking    → ChatContentRuntime 增量拼接
-   │      ├─ tool-call（前端）  → 下发页面，挂起等待结果回传
-   │      └─ tool-call（后端）  → 已执行完，直接展示结果
-   │
-   └─ MessageHistoryAdapter.append()   整组消息落库</pre></div>
-</div>
+    <figure class="seq-figure" role="group" aria-label="请求时序：Composer 提交后经 AuiPage、适配器，片段进入 Runtime 并渲染 DOM；前端工具由页面回传，后端工具由适配器送回，服务端细节见 03 展开。">
+      <div class="seq-head"><b>ONE MESSAGE / SEQUENCE</b><div class="seq-legend"><span><i></i>调用</span><span><i class="is-return"></i>返回 / 流</span><span><i class="is-act"></i>激活条</span><span>箭头指向接收方</span></div></div>
+      <div class="seq-scroller" tabindex="0" aria-label="横向滚动查看时序图">
+        <div class="seq-board" style="--seq-n:6">
+          <div class="seq-actors"><span aria-hidden="true"></span>
+          <div class="seq-actor"><span>PAGE</span><b>Composer</b><em>你的界面</em></div>
+          <div class="seq-actor is-lib"><span>CORE</span><b>AuiPage</b><em>状态 · 片段</em></div>
+          <div class="seq-actor"><span>ADAPTER</span><b>ChatTransport</b><em>你的接缝</em></div>
+          <div class="seq-actor is-lib"><span>STATE</span><b>Runtime</b><em>片段运行时</em></div>
+          <div class="seq-actor"><span>VIEW</span><b>ChatContent</b><em>你的组件</em></div>
+          <div class="seq-actor"><span>DOM</span><b>你的 DOM</b><em>你的 CSS</em></div>
+          </div>
+          <div class="seq-events">
+        <div class="seq-lifelines" aria-hidden="true"><span></span>
+          <div class="seq-life"><i class="seq-act" style="top:0;height:52px"></i><i class="seq-act" style="top:624px;height:52px"></i></div>
+          <div class="seq-life"><i class="seq-act" style="top:0;height:676px"></i></div>
+          <div class="seq-life"><i class="seq-act" style="top:52px;height:520px"></i></div>
+          <div class="seq-life"><i class="seq-act" style="top:156px;height:104px"></i><i class="seq-act" style="top:572px;height:52px"></i></div>
+          <div class="seq-life"><i class="seq-act" style="top:208px;height:104px"></i></div>
+          <div class="seq-life"><i class="seq-act" style="top:260px;height:52px"></i></div>
+        </div>
+        <div class="seq-frag" style="--frag-top:312px;--frag-height:260px;--frag-split:156px"><b>alt</b><span class="seq-guard">[前端工具]</span><i class="seq-split"></i><b class="is-else">else</b><span class="seq-guard is-else">[后端工具]</span></div>
+          <div class="seq-row"><span class="seq-no">01</span>
+            <div class="seq-msg" style="grid-column:2 / span 2;--seq-span:2"><span class="seq-label"><b>01</b> sendMessage(text)</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">02</span>
+            <div class="seq-msg" style="grid-column:3 / span 2;--seq-span:2"><span class="seq-label"><b>02</b> run({ messages, context })</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">03</span>
+            <div class="seq-msg is-return is-left" style="grid-column:3 / span 2;--seq-span:2"><span class="seq-label"><b>03</b> yield ContentPart</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">04</span>
+            <div class="seq-msg" style="grid-column:3 / span 3;--seq-span:3"><span class="seq-label"><b>04</b> append(role, part)</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">05</span>
+            <div class="seq-msg" style="grid-column:5 / span 2;--seq-span:2"><span class="seq-label"><b>05</b> 状态变更 → 组件订阅</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">06</span>
+            <div class="seq-msg" style="grid-column:6 / span 2;--seq-span:2"><span class="seq-label"><b>06</b> 渲染 → DOM</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">07</span>
+            <div class="seq-msg is-self" style="grid-column:3 / span 1;--seq-span:1"><span class="seq-label"><b>07</b> execute(args)</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">08</span>
+            <div class="seq-msg" style="grid-column:3 / span 2;--seq-span:2"><span class="seq-label"><b>08</b> response("tool-result")</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">09</span>
+            <div class="seq-msg is-return is-left" style="grid-column:3 / span 2;--seq-span:2"><span class="seq-label"><b>09</b> 续跑 → ContentPart</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">07b</span>
+            <div class="seq-msg is-self" style="grid-column:4 / span 1;--seq-span:1"><span class="seq-label"><b>07b</b> 收到 tool 更新</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">08b</span>
+            <div class="seq-msg is-return is-left" style="grid-column:3 / span 2;--seq-span:2"><span class="seq-label"><b>08b</b> tool → 页面</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">10</span>
+            <div class="seq-msg" style="grid-column:3 / span 3;--seq-span:3"><span class="seq-label"><b>10</b> append(tool result)</span><i class="seq-line"></i></div>
+          </div>
+          <div class="seq-row"><span class="seq-no">11</span>
+            <div class="seq-msg is-return is-left" style="grid-column:2 / span 2;--seq-span:2"><span class="seq-label"><b>11</b> task:end</span><i class="seq-line"></i></div>
+          </div>
+          </div>
+        </div>
+      </div>
+      <details class="seq-expand" open>
+        <summary><b>03 服务端展开</b><span>可选 · Agent 只是其中一种实现</span></summary>
+        <div class="seq-expand-flow">
+          <span><b>ChatTransport.run</b><small>你的适配器</small></span><i>→</i>
+          <span><b>Agent.generate()</b><small>任意框架 / 你的后端</small></span><i>→</i>
+          <span><b>Model.completions()</b><small>SSE / fetch</small></span><i>→</i>
+          <span><b>yield ContentPart</b><small>回到主链 03</small></span>
+        </div>
+        <p>主链里的 03 是折叠后的结果；<code>run()</code> 里放官方 SDK、Mastra、Coze 或一个假流都可以，这一层不是必需的。</p>
+      </details>      <div class="seq-tail"><b>收尾：</b><code>MessageHistory.append(threadId, group)</code> 整组落库；写入失败会把本轮改成 <code>error</code>，避免“界面成功、库里没写”。</div>
+      <figcaption class="seq-foot"><b>读图顺序：</b>01–06 是公共主链：输入、适配器、片段回流、落进 Runtime、组件订阅、渲染 DOM。07–09 是前端工具，07b–08b 是后端工具，10 合流 append，11 收尾。03 的服务端细节在主链里折叠，展开见下方；Agent 不是必需的，<code>run()</code> 里放官方 SDK、Mastra、Coze 或一个假流都可以。</figcaption>
+    </figure>
   </section>
 
   <section class="section" id="learning-path">
@@ -204,11 +308,11 @@
         <p>跑通仓库里的完整示例，看到流式回复和工具卡片。</p>
         <div class="path-meta"><span class="path-pkg">无需安装包</span><span class="path-alt">直接跑仓库示例</span></div>
       </a>
-      <a class="path-card" href="{{base}}guide/zero-dep.html">
+      <a class="path-card" href="{{base}}guide/install.html">
         <div class="path-top"><span class="path-no">02</span><span class="path-go">→</span></div>
-        <h3>一个包都不用</h3>
-        <p>手写一个流式对话页：输入框、发送、逐字输出。</p>
-        <div class="path-meta"><span class="path-pkg">原生 fetch</span><span class="path-alt">就是零依赖版本</span></div>
+        <h3>装上库</h3>
+        <p>用 npm 装上 @auipage/core，写三套适配器，跑通最小对话页。</p>
+        <div class="path-meta"><span class="path-pkg">@auipage/core</span><span class="path-alt">先接一条完整链路</span></div>
       </a>
       <a class="path-card" href="{{base}}guide/model.html">
         <div class="path-top"><span class="path-no">03</span><span class="path-go">→</span></div>
@@ -236,16 +340,16 @@
       </a>
     </div>
 
-    <a class="path-api" href="{{base}}packages/fetch.html">
+    <a class="path-api" href="{{base}}packages/index.html">
       <span class="path-api-tag">API 参考</span>
       <span class="path-api-main">查签名、事件与边界条件</span>
-      <span class="path-api-note">四个包的完整接口</span>
+      <span class="path-api-note">五套包的完整接口</span>
       <i>↗</i>
     </a>
 
     <div class="path-rule">
       <span>HOW TO READ</span>
-      <p><b>每个包都写了“可以换成什么”。</b>你不必为了用其中一个包，把四个都装上。</p>
+      <p><b>每个包都写了“可以换成什么”。</b>你不必为了用其中一个包，把全部都装上。</p>
     </div>
   </section>
 
@@ -255,12 +359,16 @@
     <thead><tr><th>版本</th><th>定位</th><th>变化</th></tr></thead>
     <tbody>
       <tr>
-        <td><code>v0.1.0</code></td>
-        <td>首个公开版</td>
-        <td>四个包 + Adapter / Runtime 分层定型；本文档不加标注的都是这一版就有的能力</td>
+        <td><code>v0.2.1</code><span class="ver fix">最新版本</span></td>
+        <td>类型对齐补丁</td>
+        <td>
+          修正 <code>@auipage/model</code> 的 <code>CompletionsParams</code>：
+          补上 <code>temperature</code> / <code>topP</code> / <code>maxTokens</code> 三个运行时已支持的采样字段，
+          不再需要绕到构造器里配置。无运行时行为变化。
+        </td>
       </tr>
       <tr>
-        <td><code>v0.2.0</code><span class="ver new">当前</span></td>
+        <td><code>v0.2.0</code></td>
         <td>稳定性与可控性</td>
         <td>
           修掉一批会让进程退出、页面卡死、工具参数串味的致命问题；
@@ -268,16 +376,22 @@
           新增 <code>maxSteps</code>、<code>toModelMessages</code>，以及执行中的 <code>stop()</code> / <code>cancel()</code>
         </td>
       </tr>
+      <tr>
+        <td><code>v0.1.0</code></td>
+        <td>首个公开版</td>
+        <td>四个包 + Adapter / Runtime 分层定型；本文档不加标注的都是这一版就有的能力</td>
+      </tr>
     </tbody>
     </table></div>
     <div class="note" style="margin-top:14px">
       <b>版本怎么看：</b>正文里带 <span class="ver new">0.2.0 新增</span> 的是这一版才有的能力，
       带 <span class="ver fix">0.2.0 修复</span> 的是这一版修掉的老问题，
-      带 <span class="ver chg">0.2.0 改造</span> 的是行为口径变了的地方 —— 没标注就按 0.1.0 的用法继续用。
+      带 <span class="ver chg">0.2.0 改造</span> 的是行为口径变了的地方；
+      带 <span class="ver fix">0.2.1 修复</span> 的是 0.2.1 补上的类型或文档对齐问题 —— 没标注就按 0.1.0 的用法继续用。
     </div>
     <div class="note" style="margin-top:14px">
-      <b>升级时注意：</b>五个包版本号同步发布，互相依赖写成 <code>^0.2.0</code>，要一起升；
-      <code>^0.2.0</code> 不覆盖 <code>0.1.x</code>，停留在 0.1.0 的项目不会被动升级。完整条目见仓库根目录的 <code>CHANGELOG</code>。
+      <b>升级时注意：</b>五个包版本号同步发布，互相依赖写成 <code>^0.2.1</code>，要一起升；
+      <code>^0.2.1</code> 不覆盖 <code>0.1.x</code>，停留在 0.1.0 的项目不会被动升级。完整条目见仓库根目录的 <code>CHANGELOG</code>。
     </div>
   </section>
 </div>

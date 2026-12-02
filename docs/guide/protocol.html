@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>事件协议与工具归属 · auipage 文档</title>
+<link rel="icon" href="../assets/img/logo.png">
+<meta name="description" content="服务端到页面只有四种片段：text、thinking、loading、tool-call。本文定死字段、SSE 帧格式、工具三态与四种归属，后面所有框架适配都以它为准。">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<aside class="rail">
+    <a class="rail-brand" href="../index.html" aria-label="auipage 文档首页">
+      <img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36">
+    </a>
+    <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+  </aside>
+
+<div class="mobiletop">
+    <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
+    <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+<div class="scrim" data-drawer="close" hidden></div>
+  <div class="drawer" id="drawer" aria-hidden="true" hidden>
+    <div class="drawer-rail">
+      <button class="drawer-close" type="button" data-drawer="close" aria-label="关闭导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
+      <a class="rail-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"></a>
+      <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+    </div>
+    <div class="drawer-tree">
+      <div class="drawer-tree-title">文档目录</div>
+      <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="on">13 · 事件协议</a><div class="sub"><a href="#content-part" data-toc="content-part"><i>01</i><span>ContentPart：四种片段，没有第五种</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>一条事件的最小形状</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>SSE 帧：只有 data 行算数</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>文本是增量，类型一变就切段</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>工具调用：三态与稳定 id</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>caller 决定谁执行</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>四种工具归属</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>反方向：tool-result 回传</span></a><a href="#s-09" data-toc="s-09"><i>09</i><span>结束、错误与取消</span></a><a href="#s-10" data-toc="s-10"><i>10</i><span>接入前的验收清单</span></a></div><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+    </div>
+  </div>
+
+<div class="stage">
+<div class="shell">
+<aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="on">13 · 事件协议</a><div class="sub"><a href="#content-part" data-toc="content-part"><i>01</i><span>ContentPart：四种片段，没有第五种</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>一条事件的最小形状</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>SSE 帧：只有 data 行算数</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>文本是增量，类型一变就切段</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>工具调用：三态与稳定 id</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>caller 决定谁执行</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>四种工具归属</span></a><a href="#s-08" data-toc="s-08"><i>08</i><span>反方向：tool-result 回传</span></a><a href="#s-09" data-toc="s-09"><i>09</i><span>结束、错误与取消</span></a><a href="#s-10" data-toc="s-10"><i>10</i><span>接入前的验收清单</span></a></div><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+
+<main class="article">
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>事件协议</span></div>
+<h1><em>Guide · 对接</em>事件协议与工具归属</h1>
+<p class="lede">不管智能体写在服务端、写在页面里，还是跑在 Coze 上，进到 <code>@auipage/core</code> 的只有四种片段。协议定死这一层，框架才可替换。</p>
+<div class="badges"><span class="badge hi">线上事件 = 页面片段</span><span class="badge">SSE</span><span class="badge">0.2.1</span></div></div>
+
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#content-part" data-toc="content-part"><i>01</i><span>ContentPart：四种片段，没有第五种</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>一条事件的最小形状</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>SSE 帧：只有 data 行算数</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>文本是增量，类型一变就切段</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>工具调用：三态与稳定 id</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>caller 决定谁执行</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>四种工具归属</span></a><a class="chip" href="#s-08" data-toc="s-08"><i>08</i><span>反方向：tool-result 回传</span></a><a class="chip" href="#s-09" data-toc="s-09"><i>09</i><span>结束、错误与取消</span></a><a class="chip" href="#s-10" data-toc="s-10"><i>10</i><span>接入前的验收清单</span></a></div></nav>
+<section class="block" id="content-part">
+  <div class="block-head"><span class="idx">01</span><h2>ContentPart：四种片段，没有第五种</h2></div>
+  <div class="prose">
+  <p><a class="term" href="#content-part"><code>ContentPart</code></a> 不是一个类，而是页面端消费的所有片段的联合类型。服务端通过 SSE 下发的是<b>事件</b>，页面端 <a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 消费的是<b>片段</b>，两者结构完全相同。标准片段只有四类：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">ContentPart</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>type ContentPart =
+  | { type: "text" | "thinking" | "loading"; text: string }
+  | {
+      type: "tool-call";
+      id?: string;
+      name: string;
+      caller?: "backend" | "frontend";
+      args?: Record&lt;string, unknown&gt;;
+      status?: "pending" | "success" | "error";
+      result?: unknown;
+    }
+  | { type: string; [key: string]: unknown };</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec wide">
+  <thead><tr><th>type</th><th>作用</th><th>谁产生</th><th>关键字段</th><th>进模型上下文</th></tr></thead>
+  <tbody>
+    <tr><td><code>text</code></td><td>正文增量</td><td>服务端 / 适配器</td><td><code>text</code></td><td>是</td></tr>
+    <tr><td><code>thinking</code></td><td>思考、推理过程</td><td>服务端（模型 reasoning）</td><td><code>text</code></td><td>否</td></tr>
+    <tr><td><code>loading</code></td><td>“思考中”占位</td><td>适配器自己 yield，<b>core 不会自动加</b></td><td><code>text</code></td><td>否</td></tr>
+    <tr><td><code>tool-call</code></td><td>一次工具调用</td><td>服务端（含桥接）</td><td><code>id</code> <code>status</code> <code>name</code> <code>caller</code> <code>args</code> <code>result?</code></td><td>仅已结束的调用</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">自定义片段也可以，但至少要带 <code>type</code>；<a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 遇到不认识的值会忽略，不会报错。协议只约束这四类，别的字段随便加。</p>
+  <div class="note" style="margin-top:14px">
+    <b>别把“事件”和“消息”混了</b>：<code>text</code> / <code>thinking</code> / <code>loading</code> 是流式片段；发给模型的是 <code>ChatMessage</code>（纯文本 + <code>tool_calls</code>）。两者之间的转换由 <a class="term" href="../packages/core-utils.html#to-model-messages"><code>toModelMessages</code></a> 负责，见<a href="#s-04">第 04 节</a>。
+  </div>
+</div>
+</section>
+
+<section class="block" id="s-02">
+  <div class="block-head"><span class="idx">02</span><h2>一条事件的最小形状</h2></div>
+  <div class="prose">
+  <p>字段名就是源码里的字段名，没有驼峰改写、没有外层包装：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">四类事件</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>{ "type": "text",     "text": "我先看一下这个文件。" }
+{ "type": "thinking", "text": "用户要读 README，先确认路径。" }
+{ "type": "loading",  "text": "思考中..." }
+
+{
+    "type": "tool-call",
+    "status": "pending",
+    "id": "1733_AB12CD",
+    "name": "readPlain",
+    "caller": "backend",
+    "args": { "filepath": "./README.md" }
+}
+
+{
+    "type": "tool-call",
+    "status": "success",
+    "id": "1733_AB12CD",
+    "name": "readPlain",
+    "caller": "backend",
+    "args": { "filepath": "./README.md" },
+    "result": "# auipage ..."
+}</pre></div>
+</div>
+  <p style="margin-top:14px">同一个工具调用在下发过程中会带三条事件（<code>pending</code> → <code>success</code> 或 <code>error</code>），<code>id</code>、<code>name</code>、<code>caller</code>、<code>args</code> 三态保持一致，只有 <code>status</code> 和 <code>result</code> 变化。</p>
+</div>
+</section>
+
+<section class="block" id="s-03">
+  <div class="block-head"><span class="idx">03</span><h2>SSE 帧：只有 data 行算数</h2></div>
+  <div class="prose">
+  <p>服务端写 SSE 只需要三件事：响应头、<code>data:</code> 前缀、空行分隔。示例用的就是最朴素的写法：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">server.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>res.writeHead(200, {
+    "Content-Type": "text/event-stream;charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no"          // 让 Nginx 别缓冲，否则前端收不到增量
+});
+
+res.write("data: " + JSON.stringify(event) + "\n\n");</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>写法</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td><code>data: {...}\n\n</code></td><td>一条事件</td></tr>
+    <tr><td><code>event: foo\n data: {...}\n\n</code></td><td><b>event 名会被忽略</b>，仍按事件体里的 <code>type</code> 分派</td></tr>
+    <tr><td><code>data:</code> 多行</td><td>多行会以 <code>\n</code> 拼成一条，JSON 被拆行后多半解析失败</td></tr>
+    <tr><td>块之间没有空行</td><td>会被当成同一条，直到下一个空行或流结束</td></tr>
+    <tr><td>流结束但最后一块没空行</td><td><code>@auipage/fetch</code> 会在 <code>end</code> 时把残留 flush 掉，不丢</td></tr>
+  </tbody>
+  </table></div>
+  <div class="note" style="margin-top:14px">
+    <b>为什么不能靠 <code>event:</code> 路由</b>：<code>@auipage/fetch</code> 的解析器按空行切块，只收集 <code>data:</code> 行，再把它们拼起来 emit。<code>event:</code>、注释行 <code>:</code> 都被丢掉。
+    所以“事件类型”只能写在 JSON 的 <code>type</code> 里，这也是跨语言实现最省事的方式。
+  </div>
+  <p style="margin-top:14px">一条 JSON 必须压在一行里。需要可读性就在服务端打日志，别把 JSON pretty print 后塞进 <code>data:</code>。</p>
+</div>
+</section>
+
+<section class="block" id="s-04">
+  <div class="block-head"><span class="idx">04</span><h2>文本是增量，类型一变就切段</h2></div>
+  <div class="prose">
+  <p><code>text</code> 里放的是<b>本次新增的字符</b>，不是累计全文。页面按“同类型累加、换类型切段”处理：</p>
+  <ul>
+    <li>连续多条 <code>text</code>：累加到同一个片段，渲染器只收到增量；</li>
+    <li>类型切换（<code>text</code> → <code>thinking</code> → <code>tool-call</code> → <code>text</code>）：上一段先落成一条独立的 <code>assistant</code> 片段，再开新段；</li>
+    <li>所以一轮回复可能是“text 段 → 工具卡 → 另一段 text”，渲染器要支持多条，而不是假设只有一条正文。</li>
+  </ul>
+  <p>落到模型上下文时，<a class="term" href="../packages/core-utils.html#to-model-messages"><code>toModelMessages</code></a> 只拼 <code>type === "text"</code> 的片段；<code>thinking</code>、<code>loading</code>、自定义片段全部丢弃。工具调用只保留 <code>success</code> / <code>error</code> 的，<code>pending</code> 会被跳过 —— 这也是“工具没执行完就断线”不会污染下一轮上下文的原因。</p>
+  <div class="note" style="margin-top:14px">
+    <b>loading 不是 core 自动加的</b>：很多适配器会在 <code>run</code> 开头 <code>yield { type: "loading", text: "思考中..." }</code>，这只是给界面一个占位。
+    如果你不想显示，直接不 yield 即可；它不会进入模型上下文，也不会影响任务状态。
+  </div>
+  <p style="margin-top:14px">历史入库时，相邻的同角色消息会合并成一个消息组（<code>toHistoryMessages</code>）。所以“文字 + 工具卡 + 文字”在界面上是三段，在库里仍是一轮 assistant 消息组里的多个 <code>content</code> 片段。</p>
+</div>
+</section>
+
+<section class="block" id="s-05">
+  <div class="block-head"><span class="idx">05</span><h2>工具调用：三态与稳定 id</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>status</th><th>含义</th><th>必带字段</th><th>页面动作</th></tr></thead>
+  <tbody>
+    <tr><td><code>pending</code></td><td>调用开始，等执行</td><td><code>id</code> <code>name</code> <code>caller</code> <code>args</code></td><td>挂工具卡；<code>caller: "frontend"</code> 时执行页面工具</td></tr>
+    <tr><td><code>success</code></td><td>执行成功</td><td>上面的字段 + <code>result</code></td><td>回填结果</td></tr>
+    <tr><td><code>error</code></td><td>执行失败</td><td>上面的字段 + <code>result</code>（错误对象或错误文本）</td><td>回填错误态</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><b>id 必须三态一致。</b>页面回传工具结果时只认这个 id，服务端靠它找回挂起的 Promise。id 由发起方生成，<code>CreateTool</code> 的规则是 <code>Date.now() + "_" + 随机串</code>，框架适配时照抄这个思路即可，但要保证不可猜（见桥接页的安全一节）。</p>
+  <div class="note" style="margin-top:14px">
+    <b>error 的 result 过 JSON 会变形</b>：异常对象 <code>new Error("x")</code> 序列化后是 <code>{}</code>。桥接或适配器里要么先转成字符串（<code>String(e)</code> / <code>e.message</code>），要么接受页面拿到的是空对象。
+    页面判断成败只看 <code>status</code>，不要看 <code>result</code> 是否为空。
+  </div>
+</div>
+</section>
+
+<section class="block" id="s-06">
+  <div class="block-head"><span class="idx">06</span><h2>caller 决定谁执行</h2></div>
+  <div class="prose">
+  <p><code>caller</code> 是唯一的路由依据。同样是 <code>pending</code>，两个值的行为完全不同：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>caller</th><th>谁执行</th><th>页面做什么</th><th>要不要回传</th></tr></thead>
+  <tbody>
+    <tr><td><code>backend</code></td><td>服务端的智能体 / 工具循环</td><td>只挂卡片，等后续 <code>success</code> / <code>error</code></td><td>不回传</td></tr>
+    <tr><td><code>frontend</code></td><td>页面：<a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 查 <code>tools_execute[name]</code></td><td>执行页面工具（可选 <code>render</code> 交互）</td><td>必须回传 <code>tool-result</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">两个容易踩的点：</p>
+  <ul>
+    <li><b>后端工具不会调用页面 <code>render</code></b>。<a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 收到 <code>caller: "backend"</code> 的 <code>pending</code> 后只挂视图就返回了，交互只能在服务端做完，页面负责展示。</li>
+    <li><b>前端工具找不到 execute 就是错误</b>：页面会以 <code>"未注册的工具：xxx"</code> 收尾并回传 <code>error</code>。所以桥接工具必须在页面注册同名工具，光在服务端下发描述不够。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block" id="s-07">
+  <div class="block-head"><span class="idx">07</span><h2>四种工具归属</h2></div>
+  <div class="prose">
+  <p>“工具”在 auipage 里不是一个东西，而是四种组合。先认清归属，再看后面各框架怎么落地：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>归属</th><th>描述在哪</th><th>execute 在哪</th><th>render 在哪</th><th>典型场景</th></tr></thead>
+  <tbody>
+    <tr><td>后端工具</td><td>服务端</td><td>服务端</td><td>无</td><td>读文件、查库、调内部 API</td></tr>
+    <tr><td>前端工具</td><td>页面注册，描述随请求上报</td><td>页面</td><td>页面（可选）</td><td>弹窗确认、取页面数据、打开画布</td></tr>
+    <tr><td>桥接工具</td><td>服务端</td><td>服务端没有，页面执行后回传</td><td>页面（可选）</td><td>服务端循环 + 页面交互（<code>CreateTool</code> 的默认形态）</td></tr>
+    <tr><td>双段工具</td><td>两端各自注册，name / parameters 必须一致</td><td>由 <code>caller</code> 决定</td><td>仅前端执行时可用</td><td>同一能力在服务端和页面都能跑，按部署切换</td></tr>
+  </tbody>
+  </table></div>
+  <div class="note" style="margin-top:14px">
+    <b>不要“既挂裸工具又挂桥接版”</b>：同名工具在 <code>tools</code> 数组里出现两次，模型可能选中没有 <code>execute</code> 的那份，服务端就会一直等页面。
+    一个 name 只保留一个定义，桥接版和直连版二选一。
+  </div>
+</div>
+</section>
+
+<section class="block" id="s-08">
+  <div class="block-head"><span class="idx">08</span><h2>反方向：tool-result 回传</h2></div>
+  <div class="prose">
+  <p>只有 <code>caller: "frontend"</code> 的工具需要回传。页面通过适配器的 <code>response</code> 发出：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">页面侧（框架自动调用）</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>adapter.response("tool-result", {
+    id: "1733_AB12CD",
+    status: "success",
+    result: "显示成功"
+});</pre></div>
+</div>
+  <p style="margin-top:14px">载荷只有三个字段，<code>id</code> 必须原样带回 <code>pending</code> 里的值。服务端收到后按 id 找到挂起的 Promise，用 <code>result</code> 和 <code>status</code> 唤醒工具循环（具体实现见下一章桥接页）。</p>
+  <p><b>result 用哪一个</b>：工具有 <code>render</code> 时，最终回传的是 <code>render</code> 的返回值（<code>result_ui</code>），不是 <code>execute</code> 的返回值；历史里会同时保留 <code>result</code> 和 <code>ui: { status, result }</code>。没有 <code>render</code> 时，回传 <code>execute</code> 的结果。转成模型消息时优先取 <code>ui.result</code>。</p>
+</div>
+</section>
+
+<section class="block" id="s-09">
+  <div class="block-head"><span class="idx">09</span><h2>结束、错误与取消</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>情形</th><th>线上发生什么</th><th>页面结果</th></tr></thead>
+  <tbody>
+    <tr><td>正常说完</td><td>生成器 <code>done</code>，SSE 关闭</td><td><code>task:end · complete</code>，入库存档</td></tr>
+    <tr><td>模型 / 服务端报错</td><td>建议先发一条 <code>text</code> 说明，再关闭；也可直接断流</td><td>适配器不兜底时 <code>sendMessage</code> 以原始错误 reject，<code>task:end · error</code></td></tr>
+    <tr><td>用户点停止</td><td><code>context.signal</code> abort，服务端 <code>res</code> 收到 close</td><td><code>stopped</code>：内容保留、<code>sendMessage</code> resolve</td></tr>
+    <tr><td>用户点取消</td><td>同上</td><td><code>cancelled</code>：<code>sendMessage</code> 以 <code>"已取消"</code> reject，界面可按 <code>displayed</code> 撤销</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">服务端写 SSE 前永远先判 <code>res.writableEnded</code>。用户停止后连接已关，再 <code>res.write</code> 会抛错；示例里的 <code>ms</code> 在 send / end 里都做了这个判断。</p>
+  <div class="note" style="margin-top:14px">
+    <b>错误也要结束流</b>：catch 里至少要发一条可展示的 <code>text</code> 并 <code>end()</code>，否则页面会一直停在“执行中”，直到适配器超时或用户手动停止。
+  </div>
+</div>
+</section>
+
+<section class="block" id="s-10">
+  <div class="block-head"><span class="idx">10</span><h2>接入前的验收清单</h2></div>
+  <div class="prose">
+  <ol>
+    <li>响应头是 <code>text/event-stream</code>，逐条 flush，代理不缓冲；</li>
+    <li>每条事件是单行 JSON，空行分隔，不依赖 <code>event:</code> 名；</li>
+    <li><code>text</code> 发的是增量，不是累计全文；</li>
+    <li><code>tool-call</code> 三态齐全，<code>id</code> / <code>name</code> / <code>caller</code> 全程一致；</li>
+    <li><code>caller: "backend"</code> 的工具在服务端执行，页面不执行、不回传；</li>
+    <li><code>caller: "frontend"</code> 的工具在页面有同名 <code>execute</code>，并能回传 <code>{ id, status, result }</code>；</li>
+    <li>错误路径也会关闭流，并留下可展示的文本；</li>
+    <li><code>context.signal</code> 已透传到底层请求，用户停止能真正中断。</li>
+  </ol>
+  <p>这 8 条过了，接哪个框架都只是“把它的流翻译成这四类事件”的体力活。下一章先讲 <b>MessageStream 与 CreateTool</b>，再逐个框架给映射表。</p>
+</div>
+</section>
+
+
+
+<nav class="pager">
+<a href="../guide/agent-matrix.html"><span class="dir">← 上一页</span><span class="name">智能体矩阵</span></a>
+<a class="next" href="../guide/agent-custom.html"><span class="dir">下一页 →</span><span class="name">自研循环</span></a>
+</nav>
+</main>
+<nav class="toc-rail" aria-label="本页目录">
+<div class="toc-rail-head"><span>本页目录</span><em>10 节</em></div>
+<ol><li><a class="toc-item" href="#content-part" data-toc="content-part"><i>01</i><span>ContentPart：四种片段，没有第五种</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>一条事件的最小形状</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>SSE 帧：只有 data 行算数</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>文本是增量，类型一变就切段</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>工具调用：三态与稳定 id</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>caller 决定谁执行</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>四种工具归属</span></a></li><li><a class="toc-item" href="#s-08" data-toc="s-08"><i>08</i><span>反方向：tool-result 回传</span></a></li><li><a class="toc-item" href="#s-09" data-toc="s-09"><i>09</i><span>结束、错误与取消</span></a></li><li><a class="toc-item" href="#s-10" data-toc="s-10"><i>10</i><span>接入前的验收清单</span></a></li></ol>
+<a class="toc-top" href="#main">↑ 回到顶部</a>
+</nav>
+
+</div>
+</div>
+<footer class="foot" id="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <span class="foot-kicker">agent web app framework</span>
+        <div class="foot-word">auipage<span>.</span></div>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <div class="col">
+          <h4>开始与教程</h4>
+          <a href="../index.html">总览</a>
+          <a href="../guide/start.html">跑起示例</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
+        </div>
+        <div class="col">
+          <h4>参考</h4>
+          <a href="../packages/fetch.html">@auipage/fetch</a>
+          <a href="../packages/model.html">@auipage/model</a>
+          <a href="../packages/agent.html">@auipage/agent</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
+          <a href="../read/index.html">源码解读（进阶）</a>
+        </div>
+        <div class="col">
+          <h4>生态</h4>
+          <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+        </div>
+      </nav>
+      <div class="foot-meta">
+        <span>MIT License</span>
+        <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
+        <span class="foot-ver">v0.2.1</span>
+      </div>
+    </div>
+  </footer>
+
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
+
+</body>
+</html>

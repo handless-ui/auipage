@@ -1,0 +1,181 @@
+<!--meta {"title": "Vercel AI SDK 接入 · auipage 文档", "desc": "streamText().fullStream 的 part 映射、tool() 定义、客户端工具与 useChat 两条路线，以及 v4/v5 字段差异。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>Vercel AI SDK</span></div>
+<h1><em>Guide · 对接</em>Vercel AI SDK</h1>
+<p class="lede">AI SDK 的 <code>streamText</code> 把模型输出拆成带 <code>type</code> 的 part，和 auipage 的片段几乎是同构的。差别只在字段名，以及“客户端工具”走的是它自己的协议。</p>
+<div class="badges"><span class="badge hi">Node + 浏览器</span><span class="badge">fullStream</span><span class="badge">核对 2026-12</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>part 映射</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>fullStream part</th><th>关键字段</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td><code>text-delta</code></td><td><code>text</code>（v4 为 <code>textDelta</code>）</td><td><code>text</code></td></tr>
+    <tr><td><code>reasoning</code></td><td><code>text</code> / <code>textDelta</code></td><td><code>thinking</code></td></tr>
+    <tr><td><code>tool-call</code></td><td><code>toolCallId</code> / <code>toolName</code> / <code>input</code>（v4 为 <code>args</code>）</td><td><code>tool-call · pending</code></td></tr>
+    <tr><td><code>tool-result</code></td><td><code>toolCallId</code> / <code>output</code>（v4 为 <code>result</code>）</td><td><code>tool-call · success</code></td></tr>
+    <tr><td><code>tool-error</code></td><td><code>toolCallId</code> / <code>error</code></td><td><code>tool-call · error</code></td></tr>
+    <tr><td><code>error</code></td><td><code>error</code></td><td>结束并报错</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">AI SDK 会自己执行带 <code>execute</code> 的工具，所以工具事件默认是 <code>caller: "backend"</code>。没有 <code>execute</code> 的工具会被当作客户端工具，事件发出去后等页面处理。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端适配器</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">ai-sdk-transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { streamText } from "ai";
+import { openai } from "@ai-sdk/openai";
+import { MessageStream } from "@auipage/core";
+
+export async function streamAI(
+    messages: any[],
+    tools: any,
+    ms: MessageStream,
+    signal?: AbortSignal
+) {
+    const result = streamText({
+        model: openai("gpt-4o-mini"),
+        messages,
+        tools,
+        abortSignal: signal
+    });
+
+    // 前端工具由桥接层发事件，AI SDK 的 fullStream 跳过同名工具
+    const BRIDGE_TOOLS = new Set(["showPlan"]);
+
+    for await (const part of result.fullStream) {
+        switch (part.type) {
+            case "text-delta":
+                ms.send({ type: "text", text: (part as any).text ?? (part as any).textDelta });
+                break;
+
+            case "reasoning":
+                ms.send({
+                    type: "thinking",
+                    text: (part as any).text ?? (part as any).textDelta
+                });
+                break;
+
+            case "tool-call":
+                if (BRIDGE_TOOLS.has(part.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: part.toolCallId,
+                    name: part.toolName,
+                    caller: "backend",
+                    args: (part as any).input ?? (part as any).args ?? {}
+                });
+                break;
+
+            case "tool-result":
+                if (BRIDGE_TOOLS.has(part.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "success",
+                    id: part.toolCallId,
+                    name: part.toolName,
+                    caller: "backend",
+                    args: (part as any).input ?? (part as any).args ?? {},
+                    result: (part as any).output ?? (part as any).result
+                });
+                break;
+
+            case "tool-error":
+                if (BRIDGE_TOOLS.has(part.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "error",
+                    id: part.toolCallId,
+                    name: part.toolName,
+                    caller: "backend",
+                    args: {},
+                    result: String((part as any).error)
+                });
+                break;
+        }
+    }
+
+    ms.end();
+}</pre></div>
+</div>
+  <p style="margin-top:14px">这里用了 <code>any</code> 兜住 v4/v5 的字段改名。类型严格的项目可以按安装版本收窄，但不要同时写两套分支——升级后删掉旧字段即可。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>工具定义</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { tool } from "ai";
+import { z } from "zod";
+
+export const readFile = tool({
+    description: "读取项目内文本文件",
+    inputSchema: z.object({ path: z.string() }), // v4 里叫 parameters
+    execute: async ({ path }) =&gt; fs.readFile(path, "utf8")
+});</pre></div>
+</div>
+  <p style="margin-top:14px">工具在 <code>streamText({ tools: { readFile } })</code> 里以对象键注册，键名就是模型看到的工具名。前端工具的键名要和页面注册的一致。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>客户端工具：两条路别混</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>路线</th><th>谁执行</th><th>适用</th></tr></thead>
+  <tbody>
+    <tr><td>无 <code>execute</code> 的客户端工具</td><td>页面，AI SDK 的 <code>useChat</code> 自动处理</td><td>你整站都用 <code>useChat</code></td></tr>
+    <tr><td>有 <code>execute</code> 的桥接工具</td><td>页面，但由 <code>createClientTool</code> 挂起</td><td>你用 <code>AuiPage</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">用 <code>AuiPage</code> 时不要走 <code>useChat</code> 的 <code>addToolResult</code>，它解决的是 AI SDK 自己的消息状态，不会回传到你的服务端挂起 Promise。直接用 <a href="{{base}}guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a> 的 <code>createClientTool</code>；AI SDK 的 <code>fullStream</code> 自己会发工具事件，所以适配器要按工具名跳过 <code>showPlan</code>，让桥接层成为唯一来源：</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createBridge, createClientTool } from "./bridge"; // 第 28 页
+
+const bridge = createBridge((event) =&gt; ms.send(event));
+// showPlanDescription 是第 28 页里的 ToolDescription
+const client = createClientTool(showPlanDescription, bridge);
+
+export const showPlan = tool({
+    description: "在页面上展示计划并等待确认",
+    inputSchema: z.object({ content: z.string() }),
+    execute: async (args) =&gt; client.execute(args)
+});</pre></div>
+</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>v4 与 v5 的差异</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>文本字段</b>：<code>textDelta</code> → <code>text</code>；旧代码取不到正文就检查这里。</li>
+    <li><b>工具参数</b>：<code>args</code> → <code>input</code>；结果 <code>result</code> → <code>output</code>。</li>
+    <li><b>工具声明</b>：<code>parameters</code> → <code>inputSchema</code>。</li>
+    <li><b>响应方式</b>：<code>toDataStreamResponse()</code> 改成 <code>toUIMessageStreamResponse()</code>；接 <code>AuiPage</code> 不需要它，直接消费 <code>fullStream</code>。</li>
+  </ul>
+  <div class="note" style="margin-top:14px"><b>不要用 <code>toDataStreamResponse</code> 直接喂页面</b>：那是 AI SDK 自己的 UI 消息协议，不是 auipage 的四类片段。要么在服务端转成 <code>ContentPart</code>，要么在适配器里转。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>文本增量与 AI SDK 的 <code>fullStream</code> 一致，不重复；</li>
+    <li>一个后端工具、一个页面工具各跑通一次；</li>
+    <li>切换 v4/v5 后只改字段名，协议输出不变；</li>
+    <li>abortSignal 生效，停止后 <code>finish</code> 之前就断开。</li>
+  </ol>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-pi.html"><span class="dir">← 上一页</span><span class="name">Pi</span></a>
+<a class="next" href="{{base}}guide/agent-openai.html"><span class="dir">下一页 →</span><span class="name">OpenAI Agents</span></a>
+  </nav>

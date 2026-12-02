@@ -1,0 +1,239 @@
+<!--meta {"title": "事件协议与工具归属 · auipage 文档", "desc": "服务端到页面只有四种片段：text、thinking、loading、tool-call。本文定死字段、SSE 帧格式、工具三态与四种归属，后面所有框架适配都以它为准。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>事件协议</span></div>
+<h1><em>Guide · 对接</em>事件协议与工具归属</h1>
+<p class="lede">不管智能体写在服务端、写在页面里，还是跑在 Coze 上，进到 <code>@auipage/core</code> 的只有四种片段。协议定死这一层，框架才可替换。</p>
+<div class="badges"><span class="badge hi">线上事件 = 页面片段</span><span class="badge">SSE</span><span class="badge">0.2.1</span></div></div>
+
+<section class="block" id="content-part">
+  <div class="block-head"><span class="idx">01</span><h2>ContentPart：四种片段，没有第五种</h2></div>
+  <div class="prose">
+  <p><code>ContentPart</code> 不是一个类，而是页面端消费的所有片段的联合类型。服务端通过 SSE 下发的是<b>事件</b>，页面端 <code>AuiPage</code> 消费的是<b>片段</b>，两者结构完全相同。标准片段只有四类：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">ContentPart</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>type ContentPart =
+  | { type: "text" | "thinking" | "loading"; text: string }
+  | {
+      type: "tool-call";
+      id?: string;
+      name: string;
+      caller?: "backend" | "frontend";
+      args?: Record&lt;string, unknown&gt;;
+      status?: "pending" | "success" | "error";
+      result?: unknown;
+    }
+  | { type: string; [key: string]: unknown };</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec wide">
+  <thead><tr><th>type</th><th>作用</th><th>谁产生</th><th>关键字段</th><th>进模型上下文</th></tr></thead>
+  <tbody>
+    <tr><td><code>text</code></td><td>正文增量</td><td>服务端 / 适配器</td><td><code>text</code></td><td>是</td></tr>
+    <tr><td><code>thinking</code></td><td>思考、推理过程</td><td>服务端（模型 reasoning）</td><td><code>text</code></td><td>否</td></tr>
+    <tr><td><code>loading</code></td><td>“思考中”占位</td><td>适配器自己 yield，<b>core 不会自动加</b></td><td><code>text</code></td><td>否</td></tr>
+    <tr><td><code>tool-call</code></td><td>一次工具调用</td><td>服务端（含桥接）</td><td><code>id</code> <code>status</code> <code>name</code> <code>caller</code> <code>args</code> <code>result?</code></td><td>仅已结束的调用</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">自定义片段也可以，但至少要带 <code>type</code>；<code>AuiPage</code> 遇到不认识的值会忽略，不会报错。协议只约束这四类，别的字段随便加。</p>
+  <div class="note" style="margin-top:14px">
+    <b>别把“事件”和“消息”混了</b>：<code>text</code> / <code>thinking</code> / <code>loading</code> 是流式片段；发给模型的是 <code>ChatMessage</code>（纯文本 + <code>tool_calls</code>）。两者之间的转换由 <code>toModelMessages</code> 负责，见<a href="#s-04">第 04 节</a>。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>一条事件的最小形状</h2></div>
+  <div class="prose">
+  <p>字段名就是源码里的字段名，没有驼峰改写、没有外层包装：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">四类事件</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>{ "type": "text",     "text": "我先看一下这个文件。" }
+{ "type": "thinking", "text": "用户要读 README，先确认路径。" }
+{ "type": "loading",  "text": "思考中..." }
+
+{
+    "type": "tool-call",
+    "status": "pending",
+    "id": "1733_AB12CD",
+    "name": "readPlain",
+    "caller": "backend",
+    "args": { "filepath": "./README.md" }
+}
+
+{
+    "type": "tool-call",
+    "status": "success",
+    "id": "1733_AB12CD",
+    "name": "readPlain",
+    "caller": "backend",
+    "args": { "filepath": "./README.md" },
+    "result": "# auipage ..."
+}</pre></div>
+</div>
+  <p style="margin-top:14px">同一个工具调用在下发过程中会带三条事件（<code>pending</code> → <code>success</code> 或 <code>error</code>），<code>id</code>、<code>name</code>、<code>caller</code>、<code>args</code> 三态保持一致，只有 <code>status</code> 和 <code>result</code> 变化。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>SSE 帧：只有 data 行算数</h2></div>
+  <div class="prose">
+  <p>服务端写 SSE 只需要三件事：响应头、<code>data:</code> 前缀、空行分隔。示例用的就是最朴素的写法：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">server.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>res.writeHead(200, {
+    "Content-Type": "text/event-stream;charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no"          // 让 Nginx 别缓冲，否则前端收不到增量
+});
+
+res.write("data: " + JSON.stringify(event) + "\n\n");</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>写法</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td><code>data: {...}\n\n</code></td><td>一条事件</td></tr>
+    <tr><td><code>event: foo\n data: {...}\n\n</code></td><td><b>event 名会被忽略</b>，仍按事件体里的 <code>type</code> 分派</td></tr>
+    <tr><td><code>data:</code> 多行</td><td>多行会以 <code>\n</code> 拼成一条，JSON 被拆行后多半解析失败</td></tr>
+    <tr><td>块之间没有空行</td><td>会被当成同一条，直到下一个空行或流结束</td></tr>
+    <tr><td>流结束但最后一块没空行</td><td><code>@auipage/fetch</code> 会在 <code>end</code> 时把残留 flush 掉，不丢</td></tr>
+  </tbody>
+  </table></div>
+  <div class="note" style="margin-top:14px">
+    <b>为什么不能靠 <code>event:</code> 路由</b>：<code>@auipage/fetch</code> 的解析器按空行切块，只收集 <code>data:</code> 行，再把它们拼起来 emit。<code>event:</code>、注释行 <code>:</code> 都被丢掉。
+    所以“事件类型”只能写在 JSON 的 <code>type</code> 里，这也是跨语言实现最省事的方式。
+  </div>
+  <p style="margin-top:14px">一条 JSON 必须压在一行里。需要可读性就在服务端打日志，别把 JSON pretty print 后塞进 <code>data:</code>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>文本是增量，类型一变就切段</h2></div>
+  <div class="prose">
+  <p><code>text</code> 里放的是<b>本次新增的字符</b>，不是累计全文。页面按“同类型累加、换类型切段”处理：</p>
+  <ul>
+    <li>连续多条 <code>text</code>：累加到同一个片段，渲染器只收到增量；</li>
+    <li>类型切换（<code>text</code> → <code>thinking</code> → <code>tool-call</code> → <code>text</code>）：上一段先落成一条独立的 <code>assistant</code> 片段，再开新段；</li>
+    <li>所以一轮回复可能是“text 段 → 工具卡 → 另一段 text”，渲染器要支持多条，而不是假设只有一条正文。</li>
+  </ul>
+  <p>落到模型上下文时，<code>toModelMessages</code> 只拼 <code>type === "text"</code> 的片段；<code>thinking</code>、<code>loading</code>、自定义片段全部丢弃。工具调用只保留 <code>success</code> / <code>error</code> 的，<code>pending</code> 会被跳过 —— 这也是“工具没执行完就断线”不会污染下一轮上下文的原因。</p>
+  <div class="note" style="margin-top:14px">
+    <b>loading 不是 core 自动加的</b>：很多适配器会在 <code>run</code> 开头 <code>yield { type: "loading", text: "思考中..." }</code>，这只是给界面一个占位。
+    如果你不想显示，直接不 yield 即可；它不会进入模型上下文，也不会影响任务状态。
+  </div>
+  <p style="margin-top:14px">历史入库时，相邻的同角色消息会合并成一个消息组（<code>toHistoryMessages</code>）。所以“文字 + 工具卡 + 文字”在界面上是三段，在库里仍是一轮 assistant 消息组里的多个 <code>content</code> 片段。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>工具调用：三态与稳定 id</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>status</th><th>含义</th><th>必带字段</th><th>页面动作</th></tr></thead>
+  <tbody>
+    <tr><td><code>pending</code></td><td>调用开始，等执行</td><td><code>id</code> <code>name</code> <code>caller</code> <code>args</code></td><td>挂工具卡；<code>caller: "frontend"</code> 时执行页面工具</td></tr>
+    <tr><td><code>success</code></td><td>执行成功</td><td>上面的字段 + <code>result</code></td><td>回填结果</td></tr>
+    <tr><td><code>error</code></td><td>执行失败</td><td>上面的字段 + <code>result</code>（错误对象或错误文本）</td><td>回填错误态</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><b>id 必须三态一致。</b>页面回传工具结果时只认这个 id，服务端靠它找回挂起的 Promise。id 由发起方生成，<code>CreateTool</code> 的规则是 <code>Date.now() + "_" + 随机串</code>，框架适配时照抄这个思路即可，但要保证不可猜（见桥接页的安全一节）。</p>
+  <div class="note" style="margin-top:14px">
+    <b>error 的 result 过 JSON 会变形</b>：异常对象 <code>new Error("x")</code> 序列化后是 <code>{}</code>。桥接或适配器里要么先转成字符串（<code>String(e)</code> / <code>e.message</code>），要么接受页面拿到的是空对象。
+    页面判断成败只看 <code>status</code>，不要看 <code>result</code> 是否为空。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>caller 决定谁执行</h2></div>
+  <div class="prose">
+  <p><code>caller</code> 是唯一的路由依据。同样是 <code>pending</code>，两个值的行为完全不同：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>caller</th><th>谁执行</th><th>页面做什么</th><th>要不要回传</th></tr></thead>
+  <tbody>
+    <tr><td><code>backend</code></td><td>服务端的智能体 / 工具循环</td><td>只挂卡片，等后续 <code>success</code> / <code>error</code></td><td>不回传</td></tr>
+    <tr><td><code>frontend</code></td><td>页面：<code>AuiPage</code> 查 <code>tools_execute[name]</code></td><td>执行页面工具（可选 <code>render</code> 交互）</td><td>必须回传 <code>tool-result</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">两个容易踩的点：</p>
+  <ul>
+    <li><b>后端工具不会调用页面 <code>render</code></b>。<code>AuiPage</code> 收到 <code>caller: "backend"</code> 的 <code>pending</code> 后只挂视图就返回了，交互只能在服务端做完，页面负责展示。</li>
+    <li><b>前端工具找不到 execute 就是错误</b>：页面会以 <code>"未注册的工具：xxx"</code> 收尾并回传 <code>error</code>。所以桥接工具必须在页面注册同名工具，光在服务端下发描述不够。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>四种工具归属</h2></div>
+  <div class="prose">
+  <p>“工具”在 auipage 里不是一个东西，而是四种组合。先认清归属，再看后面各框架怎么落地：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>归属</th><th>描述在哪</th><th>execute 在哪</th><th>render 在哪</th><th>典型场景</th></tr></thead>
+  <tbody>
+    <tr><td>后端工具</td><td>服务端</td><td>服务端</td><td>无</td><td>读文件、查库、调内部 API</td></tr>
+    <tr><td>前端工具</td><td>页面注册，描述随请求上报</td><td>页面</td><td>页面（可选）</td><td>弹窗确认、取页面数据、打开画布</td></tr>
+    <tr><td>桥接工具</td><td>服务端</td><td>服务端没有，页面执行后回传</td><td>页面（可选）</td><td>服务端循环 + 页面交互（<code>CreateTool</code> 的默认形态）</td></tr>
+    <tr><td>双段工具</td><td>两端各自注册，name / parameters 必须一致</td><td>由 <code>caller</code> 决定</td><td>仅前端执行时可用</td><td>同一能力在服务端和页面都能跑，按部署切换</td></tr>
+  </tbody>
+  </table></div>
+  <div class="note" style="margin-top:14px">
+    <b>不要“既挂裸工具又挂桥接版”</b>：同名工具在 <code>tools</code> 数组里出现两次，模型可能选中没有 <code>execute</code> 的那份，服务端就会一直等页面。
+    一个 name 只保留一个定义，桥接版和直连版二选一。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">08</span><h2>反方向：tool-result 回传</h2></div>
+  <div class="prose">
+  <p>只有 <code>caller: "frontend"</code> 的工具需要回传。页面通过适配器的 <code>response</code> 发出：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">页面侧（框架自动调用）</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>adapter.response("tool-result", {
+    id: "1733_AB12CD",
+    status: "success",
+    result: "显示成功"
+});</pre></div>
+</div>
+  <p style="margin-top:14px">载荷只有三个字段，<code>id</code> 必须原样带回 <code>pending</code> 里的值。服务端收到后按 id 找到挂起的 Promise，用 <code>result</code> 和 <code>status</code> 唤醒工具循环（具体实现见下一章桥接页）。</p>
+  <p><b>result 用哪一个</b>：工具有 <code>render</code> 时，最终回传的是 <code>render</code> 的返回值（<code>result_ui</code>），不是 <code>execute</code> 的返回值；历史里会同时保留 <code>result</code> 和 <code>ui: { status, result }</code>。没有 <code>render</code> 时，回传 <code>execute</code> 的结果。转成模型消息时优先取 <code>ui.result</code>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">09</span><h2>结束、错误与取消</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>情形</th><th>线上发生什么</th><th>页面结果</th></tr></thead>
+  <tbody>
+    <tr><td>正常说完</td><td>生成器 <code>done</code>，SSE 关闭</td><td><code>task:end · complete</code>，入库存档</td></tr>
+    <tr><td>模型 / 服务端报错</td><td>建议先发一条 <code>text</code> 说明，再关闭；也可直接断流</td><td>适配器不兜底时 <code>sendMessage</code> 以原始错误 reject，<code>task:end · error</code></td></tr>
+    <tr><td>用户点停止</td><td><code>context.signal</code> abort，服务端 <code>res</code> 收到 close</td><td><code>stopped</code>：内容保留、<code>sendMessage</code> resolve</td></tr>
+    <tr><td>用户点取消</td><td>同上</td><td><code>cancelled</code>：<code>sendMessage</code> 以 <code>"已取消"</code> reject，界面可按 <code>displayed</code> 撤销</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">服务端写 SSE 前永远先判 <code>res.writableEnded</code>。用户停止后连接已关，再 <code>res.write</code> 会抛错；示例里的 <code>ms</code> 在 send / end 里都做了这个判断。</p>
+  <div class="note" style="margin-top:14px">
+    <b>错误也要结束流</b>：catch 里至少要发一条可展示的 <code>text</code> 并 <code>end()</code>，否则页面会一直停在“执行中”，直到适配器超时或用户手动停止。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">10</span><h2>接入前的验收清单</h2></div>
+  <div class="prose">
+  <ol>
+    <li>响应头是 <code>text/event-stream</code>，逐条 flush，代理不缓冲；</li>
+    <li>每条事件是单行 JSON，空行分隔，不依赖 <code>event:</code> 名；</li>
+    <li><code>text</code> 发的是增量，不是累计全文；</li>
+    <li><code>tool-call</code> 三态齐全，<code>id</code> / <code>name</code> / <code>caller</code> 全程一致；</li>
+    <li><code>caller: "backend"</code> 的工具在服务端执行，页面不执行、不回传；</li>
+    <li><code>caller: "frontend"</code> 的工具在页面有同名 <code>execute</code>，并能回传 <code>{ id, status, result }</code>；</li>
+    <li>错误路径也会关闭流，并留下可展示的文本；</li>
+    <li><code>context.signal</code> 已透传到底层请求，用户停止能真正中断。</li>
+  </ol>
+  <p>这 8 条过了，接哪个框架都只是“把它的流翻译成这四类事件”的体力活。下一章先讲 <b>MessageStream 与 CreateTool</b>，再逐个框架给映射表。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-matrix.html"><span class="dir">← 上一页</span><span class="name">智能体矩阵</span></a>
+<a class="next" href="{{base}}guide/agent-custom.html"><span class="dir">下一页 →</span><span class="name">自研循环</span></a>
+  </nav>

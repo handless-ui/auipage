@@ -36,9 +36,9 @@ export default function callFuns(_this, tool_calls) {
             return Promise.resolve(tool.execute(args)).catch(e => "运行出错:" + e);
         } catch (e) {
             return Promise.resolve("运行出错:" + e);
-    // #end
         }
     });
 
     return Promise.all(tasks);
+    // #end
 };

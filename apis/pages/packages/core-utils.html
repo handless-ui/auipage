@@ -1,10 +1,10 @@
-<!--meta {"title": "defineTool 与 generator · auipage 文档", "desc": "页面侧工具定义、渲染与回传，以及把回调式异步流转成 AsyncGenerator。", "section": "packages", "demos": false}-->
-<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>参考</span><span class="sep">/</span><span>defineTool 与 generator</span></div>
-<h1><em>Package 14</em>defineTool 与 generator</h1>
-<p class="lede">两个小工具：<code>defineTool</code> 省掉工具描述的多层嵌套，<code>generator</code> 把回调式异步流转成 <code>AsyncGenerator</code>。它们不含业务概念，单独也能用。</p>
-<div class="badges"><span class="badge">defineTool</span><span class="badge">generator</span><span class="badge">无业务耦合</span></div></div>
+<!--meta {"title": "defineTool、generator、toModelMessages 与 MessageStream · auipage 文档", "desc": "页面侧工具定义、回调式异步流转、页面历史转模型消息，以及消息写入端 MessageStream。", "section": "packages", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>参考</span><span class="sep">/</span><span>工具与消息转换</span></div>
+<h1><em>Reference 35</em>defineTool / generator / toModelMessages</h1>
+<p class="lede">三个小工具：<code>defineTool</code> 省掉工具描述的多层嵌套，<code>generator</code> 把回调式异步流转成 <code>AsyncGenerator</code>，<code>toModelMessages</code> 把页面历史转成模型消息。它们不含业务概念，单独也能用。</p>
+<div class="badges"><span class="badge">defineTool</span><span class="badge">generator</span><span class="badge">toModelMessages</span><span class="badge">MessageStream</span><span class="badge">无业务耦合</span></div></div>
 
-<section class="block">
+<section class="block" id="define-tool">
   <div class="block-head"><span class="idx">01</span><h2>defineTool 签名</h2></div>
   <div class="prose">
   <p>等价于手写 <code>{ description: { type: "function", function: {...} }, execute, render }</code>，只是省掉嵌套包装。</p>
@@ -14,16 +14,17 @@
     name: string,        // 工具名，模型据此调用，同批工具内唯一
     description: string, // 给模型看的功能说明
     parameters: object,  // JSON Schema
-    execute?: (args: object) =&gt; any | Promise&lt;any&gt;,
-    render?:  (data: { args: object, result: any, status: string }) =&gt; any | Promise&lt;any&gt;
+    execute?: (args: object, control?: ToolTaskControl) =&gt; any | Promise&lt;any&gt;,
+    render?:  (data: ToolRenderData) =&gt; any | Promise&lt;any&gt;
+    // ToolRenderData = { args, result, status, taskId, stop, cancel, render? }
 }): Tool</pre></div>
 </div>
   <div class="table-wrap" style="margin-top:14px"><table class="spec">
   <thead><tr><th>字段</th><th>必填</th><th>说明</th></tr></thead>
   <tbody>
     <tr><td><code>name</code> / <code>description</code> / <code>parameters</code></td><td>是</td><td>组装进 <code>description.function</code></td></tr>
-    <tr><td><code>execute(args)</code></td><td>否</td><td>页面侧执行，抛错会被捕获并记为 <code>status: "error"</code></td></tr>
-    <tr><td><code>render(data)</code></td><td>否</td><td><code>execute</code> 完成后的 UI 交互（弹窗确认、表单补充等），<b>返回值才是回传给模型的最终结果</b></td></tr>
+    <tr><td><code>execute(args, control?)</code></td><td>否</td><td>页面侧执行；第二个参数是 <code>{ taskId, toolCallId, stop, cancel }</code>，可以在执行中直接结束 / 取消本轮。抛错会被捕获并记为 <code>status: "error"</code></td></tr>
+    <tr><td><code>render(data)</code></td><td>否</td><td><code>execute</code> 完成后的 UI 交互（弹窗确认、表单补充等）；<code>data</code> 除 <code>args / result / status</code> 外还带 <code>taskId / stop / cancel</code>，<b>返回值才是回传给模型的最终结果</b></td></tr>
   </tbody>
 </table></div>
 </div>
@@ -66,7 +67,7 @@ export default defineTool({
 </div>
 </section>
 
-<section class="block">
+<section class="block" id="generator">
   <div class="block-head"><span class="idx">03</span><h2>generator 签名</h2></div>
   <div class="prose">
   <div class="code">
@@ -128,7 +129,84 @@ for await (const chunk of stream) {
 </div>
 </section>
 
+<section class="block" id="to-model-messages">
+  <div class="block-head"><span class="idx">05</span><h2>toModelMessages</h2></div>
+  <div class="prose">
+  <p><b>谁提供：</b><code>@auipage/core</code>。Vue / React 包只是从 core 透出同名函数，底层实现只有这一份。</p>
+  <p><b>做什么：</b>把页面侧的历史消息转成模型接口能直接接收的 <code>ChatMessage[]</code>。它不负责发请求，只做“富片段 → 纯文本 + tool_calls / tool 结果”的整理。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">toModelMessages.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>toModelMessages(
+    input: Array&lt;HistoryMessageGroup | ChatContentMessage&gt;
+): ChatMessage[]</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>参数 / 返回</th><th>类型</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>input</code></td><td><code>HistoryMessageGroup[] | ChatContentMessage[]</code></td><td>两种都接受，也可以混排；内部会把 <code>group.messages</code> 摊平。<code>null</code> / 空项跳过。</td></tr>
+    <tr><td>返回</td><td><code>ChatMessage[]</code></td><td>无工具调用的消息保留原 <code>role</code>；消息里含已结束工具调用时，文本先并进同一条 <code>assistant</code>，再追加 <code>assistant(tool_calls)</code> 与对应的 <code>tool</code> 消息。</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>默认规则：</b>只拼 <code>type === "text"</code> 的片段；<code>thinking</code>、<code>loading</code>、自定义片段都丢弃。工具调用只保留 <code>status === "success" | "error"</code> 的，<code>pending</code> 跳过；缺失 <code>id</code> 时补 <code>call_1</code>、<code>call_2</code>。工具结果优先取 <code>ui.result</code>，否则取 <code>result</code>，并序列化成字符串。它不读取 <code>HistoryMessageGroup.status</code>，取消轮是否入库由 <code>MessageHistory</code> 决定。</p>
+  <p><b>必须用吗：</b>不是必须。服务端如果直接接受富片段，或者你自己把历史整理成模型消息，可以完全不用它。走 OpenAI 兼容的 <code>completions.messages</code> 时，通常要把它的返回值放进请求体。</p>
+  <p><b>能自定义吗：</b>能，而且不建议改 core 源码。写一个同签名的函数替换调用即可；需要保留 <code>thinking</code>、改工具结果的序列化、加自定义 metadata，或按业务过滤历史时，都应该自己写。适配器里的用法是：</p>
+  <div class="code" style="margin-top:12px">
+  <div class="code-head"><span class="file">adapter/chatTransport.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { ChatTransportAdapter } from "@auipage/core";
+import { toModelMessages } from "@auipage/core"; // 或替换成你自己的实现
+
+const chatTransport = new ChatTransportAdapter({
+    run: ({ messages }) =&gt; fetch("/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ messages: toModelMessages(messages) })
+    })
+});</pre></div>
+</div>
+  <div class="note" style="margin-top:14px">
+    <b>别把它当成“会话存储”：</b>它只做一次性的转换。历史仍然由 <code>MessageHistoryAdapter</code> 负责加载和写入。
+  </div>
+</div>
+</section>
+
+<section class="block" id="message-stream">
+  <div class="block-head"><span class="idx">06</span><h2>MessageStream</h2></div>
+  <div class="prose">
+  <p><b>谁提供：</b><code>@auipage/core</code> 直接导出，TypeScript 声明也在 core 里。Vue / React 包不重新实现它，只在需要桥接时从 core 引用。</p>
+  <p><b>做什么：</b>一个极薄的“消息写入端”：把 <code>send(event)</code> 与 <code>end()</code> 包成对象，交给 <code>@auipage/agent</code> 的 <code>CreateTool</code> 当作 <code>MessageSender</code> 使用。它不排队、不重试、不解析事件，也不持有连接状态。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">MessageStream.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>new MessageStream(
+    send?: (event: StreamEvent) =&gt; void,  // 缺省为空函数
+    end?: () =&gt; void                      // 缺省为空函数
+);
+
+stream.send(event);   // 写入一条事件，通常是 text / thinking / loading / tool-call
+stream.end();         // 通知消费端本轮结束；不传参数，也不返回 Promise</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>成员</th><th>类型</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>send</code></td><td><code>(event: StreamEvent) =&gt; void</code></td><td>构造时传入的写函数；<code>CreateTool</code> 通过它推送工具开始 / 结果事件。默认空函数，所以忘记注入不会崩，但也不会产生输出</td></tr>
+    <tr><td><code>end</code></td><td><code>() =&gt; void</code></td><td>结束回调；由业务侧在服务端流结束时调用，<code>MessageStream</code> 自身不判断何时结束</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>必须用吗：</b>不是必须。任何实现 <code>send(event)</code> 的对象都能传给 <code>CreateTool</code>；<code>MessageStream</code> 只是最省事的标准实现。需要自己做背压、断线重连或直接写 SSE response 时，可以传自定义对象，不必继承它。</p>
+  <div class="code" style="margin-top:12px">
+  <div class="code-head"><span class="file">server/sse.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { MessageStream } from "@auipage/core";
+import { CreateTool } from "@auipage/agent";
+
+const stream = new MessageStream(
+    event =&gt; res.write(`data: ${JSON.stringify(event)}\n\n`),
+    () =&gt; res.end()
+);
+const ct = new CreateTool(stream);</pre></div>
+</div>
+  <p style="margin-top:14px"><b>注意包归属：</b><code>MessageStream</code> 在 <code>@auipage/core</code>；<code>CreateTool</code> 在 <code>@auipage/agent</code>，两者不是同一个包，示例里不要从同一个入口导入。</p>
+</div>
+</section>
+
 <nav class="pager">
 <a href="{{base}}packages/core-ports.html"><span class="dir">← 上一页</span><span class="name">Adapter 与 Runtime</span></a>
-<a class="next" href="{{base}}index.html"><span class="dir">下一页 →</span><span class="name">回到总览</span></a>
+<a class="next" href="{{base}}packages/types.html"><span class="dir">下一页 →</span><span class="name">类型契约</span></a>
   </nav>

@@ -1,0 +1,161 @@
+<!--meta {"title": "读一个流式接口 · auipage 文档", "desc": "用 @auipage/fetch 在浏览器和 Node 读同一条 SSE：四个事件、解析边界、取消与超时。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>流式读取</span></div>
+<h1><em>Guide 05</em>读一个流式接口</h1>
+<p class="lede">模型回复不是一次性返回的。这一章先不谈智能体，只把“怎么稳定地读完一条 SSE”写对——后面所有框架页都建立在这段代码上。</p>
+<div class="badges"><span class="badge hi">SSE</span><span class="badge">跨端</span><span class="badge">@auipage/fetch</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>先看服务端吐的是什么</h2></div>
+  <div class="prose">
+  <p>一个合规的流式接口，响应头是 <code>Content-Type: text/event-stream</code>，body 是一帧一帧的文本：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">response.body</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>data: {"type":"text","text":"南京"}
+
+data: {"type":"text","text":"今天"}
+
+data: {"type":"text","text":"晴，25°C"}
+
+data: [DONE]
+</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>特征</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td>帧以空行分隔</td><td>两个 <code>\n\n</code> 之间是一帧；一帧可能被网络切成多个 chunk</td></tr>
+    <tr><td>只认 <code>data:</code> 行</td><td><code>event:</code>、<code>id:</code>、注释行都不进业务</td></tr>
+    <tr><td><code>[DONE]</code></td><td>OpenAI 兼容约定，不是 JSON，解析前要先判断</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">手写读取最常见的错，是把“一次 <code>read()</code>”当成“一帧”。网络层不保证边界，必须自己缓冲。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>装一个包，浏览器和 Node 同一段代码</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>npm i @auipage/fetch</pre></div>
+</div>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">read.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { fetch } from "@auipage/fetch";
+
+const res = await fetch({
+    url: "/api/chat",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: { message: "你好" },          // 对象自动 JSON.stringify
+    timeout: 30000
+});
+
+res.on("http-error", ({ status }) =&gt; console.warn("HTTP", status));
+res.on("data", frame =&gt; {
+    if (frame === "[DONE]") return;
+    const part = JSON.parse(frame);
+    console.log(part.type, part.text);
+});
+res.on("error", err =&gt; console.error("流中断", err));
+res.on("end", () =&gt; console.log("读完"));</pre></div>
+</div>
+  <p style="margin-top:14px">它做的事只有两件：Node 下换用 <code>http</code>/<code>https</code> 读流，浏览器下用原生 <code>fetch</code> + <code>ReadableStream</code>；识别到 <code>text/event-stream</code> 时按空行切帧。<b>不会自动 <code>JSON.parse</code></b>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>四个事件，一个终态</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>事件</th><th>何时触发</th><th>参数</th></tr></thead>
+  <tbody>
+    <tr><td><code>data</code></td><td>SSE 下一帧完整到达；非 SSE 时是原始 chunk</td><td>帧内容字符串</td></tr>
+    <tr><td><code>end</code></td><td>body 读完，只触发一次</td><td>无</td></tr>
+    <tr><td><code>error</code></td><td>网络、读取、超时、取消</td><td><code>Error</code></td></tr>
+    <tr><td><code>http-error</code></td><td>状态码 ≥ 400，先于错误体播放</td><td><code>{ status, headers }</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">宽限一条：<b>监听晚于 <code>error</code> 也能补收到</b>，终态会缓存一次。所以“先发起、后注册回调”不会静默丢错误。</p>
+  <p>但 <code>data</code> 不缓存。发起之前就要把回调挂好，否则早期帧会丢。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>解析边界：三件它不管、你要管的事</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>情况</th><th>包的行为</th><th>你要做的</th></tr></thead>
+  <tbody>
+    <tr><td>一帧多个 <code>data:</code> 行</td><td>按行拼成一段，用 <code>\n</code> 连接</td><td>业务若要求保留换行，自己决定是否再拆</td></tr>
+    <tr><td>注释 / 心跳行（<code>: ping</code>）</td><td>不会作为帧投递</td><td>无</td></tr>
+    <tr><td>跨 chunk 的半帧</td><td>缓冲到完整空行再投递</td><td>无</td></tr>
+    <tr><td>非 SSE 的 JSON 流（NDJSON）</td><td>按原始 chunk 给，可能半行</td><td>自己按行缓冲</td></tr>
+    <tr><td><code>event:</code> 类型（如 Coze）</td><td>丢掉了，只给 <code>data</code></td><td>服务端解析，或自己读原始流</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">最后一行很重要：<b>Coze 的事件类型在 <code>event:</code> 行</b>，通用解析拿不到。所以第 22 页的 Coze 方案是在服务端解析，而不是把这个包直接丢给页面。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>超时、取消与非 2xx</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">cancel.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const controller = new AbortController();
+
+const res = await fetch({
+    url: "/api/chat",
+    method: "POST",
+    body: { message: "写一篇长文" },
+    timeout: 60000,               // 到点自动中止，触发 error
+    signal: controller.signal     // 外部取消
+});
+
+// 也可以直接：
+// res.cancel();
+
+res.on("error", err =&gt; {
+    if (err.name === "AbortError") console.log("用户取消");
+});</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li><b>非 2xx 不进 catch</b>：<code>fetch()</code> 仍 resolve，错误体照常通过 <code>data</code>/<code>end</code> 给你，同时先发 <code>http-error</code>。这样网关 502 的 HTML 错误页也能打印出来。</li>
+    <li><b>取消是正常终态</b>：<code>AbortError</code> 要单独识别，不要当成故障上报。</li>
+    <li><b>服务端要配合</b>：客户端取消后，服务端应停止生成并释放连接（见第 13 页“结束 / 错误 / 取消”）。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>什么时候不该用它</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>场景</th><th>更合适</th></tr></thead>
+  <tbody>
+    <tr><td>只在浏览器，且只读一条简单流</td><td>原生 <code>fetch</code> + <code>getReader()</code>，少一个依赖</td></tr>
+    <tr><td>用官方模型 SDK</td><td>SDK 自带流式读取，别叠加两层</td></tr>
+    <tr><td>需要 <code>event:</code> 类型 / 自定义帧格式</td><td>自己读原始流，或服务端先归一化</td></tr>
+    <tr><td>一次性请求</td><td>原生 <code>fetch</code> 足够</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">它真正省事的地方是“同一段读取代码既要跑浏览器、又要跑 Node”。单端项目，原生方案更透明。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>下一步：把帧变成模型消息</h2></div>
+  <div class="prose">
+  <p>现在你拿到的是字符串帧。下一章把 <code>choices[0].delta</code> 拼成完整回复，并处理按 <code>index</code> 分片到达的 <code>tool_calls</code>——那是手写版最容易漏的一段。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre># 完整 API 见
+# /packages/fetch.html</pre></div>
+</div>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/pipeline.html"><span class="dir">← 上一页</span><span class="name">一条消息的全链路</span></a>
+<a class="next" href="{{base}}guide/model.html"><span class="dir">下一页 →</span><span class="name">接真实模型</span></a>
+  </nav>

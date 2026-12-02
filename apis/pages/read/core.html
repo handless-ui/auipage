@@ -1,0 +1,139 @@
+<!--meta {"title": "源码 · 状态机与测试", "desc": "AuiPage 的 task 生命周期、pump 的背压、四种收尾与测试矩阵。", "section": "read", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>源码</span><span class="sep">/</span><span>状态机与测试</span></div>
+<h1><em>Read 40</em>状态机与测试</h1>
+<p class="lede"><code>AuiPage</code> 是整套框架里唯一有“状态”的地方。它把一次发送拆成 task，把 task 的每个阶段固定下来；读懂 task，就读懂了 <code>core</code>。</p>
+<div class="badges"><span class="badge">AuiPage</span><span class="badge">task</span><span class="badge">四种收尾</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>挂载：名字去掉后缀</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">AuiPage.js · mount</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>function mount(aui, list, suffix) {
+    const result = {};
+    for (const [key, instance] of Object.entries(list || {})) {
+        instance.aui = aui;
+        const name = instance.name.replace(suffix, "");
+        result[name || key.replace(suffix, "")] = instance;
+    }
+    return result;
+}</pre></div>
+</div>
+  <p style="margin-top:14px">所以 <code>{ ChatTransport: transport }</code> 与 <code>{ transport }</code> 都能挂上：前者靠 key，后者靠实例自带的 <code>name</code>。两个都给时<b>以 <code>name</code> 为准</b>——这就是为什么你可以把同一个适配器换个 key 塞进去，仍然工作。</p>
+  <p>构造函数里还会立刻调一次 <code>ThreadList.list</code>，把结果交给 <code>ThreadListRuntime.init</code>。也就是说，<b>会话列表在 new 完就渲染了</b>，不用等第一次发送。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>task：一轮发送的全部上下文</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>字段</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td><code>taskId</code></td><td>自增序号，<code>task:start/end</code> 与页面工具控制句柄都用它</td></tr>
+    <tr><td><code>cacheMessages</code></td><td>本轮消息累积（含用户输入），<code>toHistoryMessages</code> 的入参</td></tr>
+    <tr><td><code>displayed</code></td><td>已交给界面的条目；取消时据此告诉页面撤哪些</td></tr>
+    <tr><td><code>tool_calls</code></td><td>本轮工具调用表，按 id 记录状态与结果</td></tr>
+    <tr><td><code>preType</code> / <code>preText</code></td><td>同一类文本的增量累积，用于判断“是否该新开节点”</td></tr>
+    <tr><td><code>busy</code> / <code>nextPending</code></td><td>背压标记：有片段在落、或有 <code>next()</code> 未决</td></tr>
+    <tr><td><code>endSignal</code></td><td>唤醒卡在页面交互里的流程（用户停止 / 取消）</td></tr>
+    <tr><td><code>endRequest</code></td><td>已请求收尾但还没落定的状态，防止重复收尾</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">task 不放在全局，而是 <code>_currentTask</code>。这样“当前任务”只有一个，工具侧传 task 进来也不会打到下一轮——取消时这一点尤其重要。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>pump：一拍一拍往前推</h2></div>
+  <div class="prose">
+  <p>不是 <code>for await</code>，而是手写 <code>pump</code>。原因是每个片段落地的过程可能是异步的（前端工具要等用户），必须等它落完再取下一个：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">AuiPage.js · 结构示意</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>function pump() {
+    if (task.ended) return;
+    if (task.endRequest) return finishEnd();   // 已请求结束，等当前片段落定
+
+    const step = generator.next();
+    task.nextPending = true;
+
+    Promise.resolve(step).then(res =&gt; {
+        task.nextPending = false;
+        if (res.done) return _finalize("complete", true);
+
+        task.busy = true;
+        _handleChunk(task, res).then(() =&gt; {
+            task.busy = false;
+            if (task.endRequest) return finishEnd();
+            pump();                             // 落完才取下一拍
+        }, error =&gt; _finalize("error", false, error));
+    });
+}</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li><code>busy</code> 表示“有片段正在落地”，<code>nextPending</code> 表示“等生成器给下一个”。两者任一为真时，结束请求只登记不执行。</li>
+    <li>这就是为什么取消不会把工具结果丢掉：它等手上这一拍落完，再统一收尾。</li>
+    <li><code>generator.next()</code> 同步抛错也要接住，否则页面永久停在“执行中”。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>片段落地：文本拼、工具查表</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>片段</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td><code>text</code> / <code>thinking</code> / <code>loading</code></td><td>同类连续片段累积到 <code>preText</code>，只在换类或首次时新开节点；每次增量交给 <code>append</code> 返回的更新函数</td></tr>
+    <tr><td><code>tool-call</code>（<code>caller: "frontend"</code>）</td><td>登记到 <code>task.tool_calls</code>，调 <code>tools_execute[name]</code>，再调 <code>tools_render[name]</code>，结果经 <code>response("tool-result")</code> 回传</td></tr>
+    <tr><td><code>tool-call</code>（<code>caller: "backend"</code>）</td><td>只渲染卡片，状态由后续同 id 事件更新；不执行</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">前端工具执行时拿到的控制句柄里有 <code>stop()</code> 与 <code>cancel()</code>：<b>stop 是“事情办完了”，结果保留、正常 resolve；cancel 是“不要了”，界面撤销、以“已取消”reject</b>。两者的区别写在类型里，也写在收尾逻辑里。</p>
+  <p>找不到工具时抛 <code>new Error("未注册的工具：" + name)</code>，状态记 error；这比静默跳过好排查得多。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>四种收尾，一张真值表</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>status</th><th>怎么触发</th><th>落库</th><th>sendMessage</th></tr></thead>
+  <tbody>
+    <tr><td><code>complete</code></td><td>生成器 <code>done</code></td><td>是</td><td>resolve</td></tr>
+    <tr><td><code>stopped</code></td><td><code>stop()</code> / <code>_requestEnd("stopped")</code></td><td>是，组上带 <code>status: "stopped"</code></td><td>resolve</td></tr>
+    <tr><td><code>cancelled</code></td><td><code>cancel()</code></td><td>是，组上带 <code>status: "cancelled"</code>；是否保留由 <code>append</code> 决定</td><td>reject <code>"已取消"</code>，<code>task:end</code> 带 <code>displayed</code></td></tr>
+    <tr><td><code>error</code></td><td>生成器抛错 / 适配器抛错 / 历史写入失败</td><td>否</td><td>reject 原错误</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">落库只发生一次：<code>_finalize</code> 里先 <code>toHistoryMessages</code>，第一轮还要先 <code>ThreadList.new</code> 拿 <code>threadId</code>，再 <code>MessageHistory.append</code>。<b>历史写入失败会把整轮改成 <code>error</code></b>——界面成功、库里没写，是比报错更糟的状态。</p>
+  <p>取消的兜底：<code>busy</code> 迟迟不落定时，<code>stopTimeout</code>（默认 5000ms）强制收尾，避免适配器忽略 <code>signal</code> 时页面永久卡住。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>测试：把真值表钉住</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>npm run test:unit   # 纯函数：defineTool、toModelMessages、generator
+npm run test:spec   # 状态机：四种收尾、工具回传、切会话</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>测试锁住的行为</th><th>为什么必须有</th></tr></thead>
+  <tbody>
+    <tr><td>complete / stopped resolve，cancelled reject</td><td>调用方靠这个决定“是否提示失败”</td></tr>
+    <tr><td>cancelled 的 <code>displayed</code> 完整</td><td>页面要据此撤销半截内容</td></tr>
+    <tr><td>第一轮先 <code>new</code> 再 <code>append</code></td><td>顺序错了历史直接丢</td></tr>
+    <tr><td>历史写入失败 → error</td><td>防止“假成功”</td></tr>
+    <tr><td>同一 id 的工具事件只更新一张卡</td><td>防止重复卡片</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">源码读完，回到 <a href="{{base}}guide/pipeline.html">全链路</a> 对照一遍，会更容易记住每个函数在链上的位置。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}read/agent.html"><span class="dir">← 上一页</span><span class="name">循环与桥接</span></a>
+<a class="next" href="{{base}}index.html"><span class="dir">下一页 →</span><span class="name">回到总览</span></a>
+  </nav>

@@ -1,0 +1,182 @@
+<!--meta {"title": "Pi Agent 接入 · auipage 文档", "desc": "pi-agent-core 的事件订阅、message_update 增量、tool_execution 三态、浏览器 streamProxy 与两个易错点。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>Pi</span></div>
+<h1><em>Guide · 对接</em>Pi Agent</h1>
+<p class="lede">Pi 的循环在 <code>pi-agent-core</code> 里，事件是“生命周期 + 消息 + 工具执行”三组。它既能在 Node 跑，也能经 <code>streamProxy</code> 把事件代理到浏览器。</p>
+<div class="badges"><span class="badge hi">Node / 浏览器</span><span class="badge">事件订阅</span><span class="badge">核对 2026-12</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>事件映射</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>Pi 事件</th><th>关键字段</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td><code>message_update</code></td><td><code>assistantMessageEvent</code> 的增量</td><td><code>text</code> / <code>thinking</code></td></tr>
+    <tr><td><code>tool_execution_start</code></td><td><code>toolCallId</code> / <code>toolName</code> / <code>args</code></td><td><code>tool-call · pending · backend</code></td></tr>
+    <tr><td><code>tool_execution_update</code></td><td><code>toolCallId</code> / 部分输出</td><td>可选：更新卡片进度</td></tr>
+    <tr><td><code>tool_execution_end</code></td><td><code>toolCallId</code> / <code>result</code> / <code>isError</code></td><td><code>success</code> 或 <code>error</code></td></tr>
+    <tr><td><code>agent_end</code></td><td>—</td><td>结束，调 <code>ms.end()</code></td></tr>
+    <tr><td><code>agent_start</code> / <code>turn_start</code></td><td>—</td><td><code>loading</code>（可选）</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><code>message_update</code> 每次只带一小段增量，不是整条消息；不要拿 <code>message_end</code> 的全文再发一遍，否则页面会重复两倍。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端：订阅后转发</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">pi-transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { Agent } from "@earendil-works/pi-agent-core";
+import { MessageStream } from "@auipage/core";
+
+export function createPiAgent(ms: MessageStream) {
+    const agent = new Agent({
+        initialState: {
+            systemPrompt: "你是文档助手。",
+            model: "gpt-4o-mini",
+            tools: [readFileTool],
+            messages: []
+        }
+    });
+
+    // 前端工具由桥接层发事件；Pi 的 tool_execution 事件跳过同名工具
+    const BRIDGE_TOOLS = new Set(["showPlan"]);
+
+    agent.subscribe((event) =&gt; {
+        switch (event.type) {
+            case "message_update": {
+                const delta = event.assistantMessageEvent;
+                if (delta.type === "text_delta") {
+                    ms.send({ type: "text", text: delta.delta });
+                } else if (delta.type === "thinking_delta") {
+                    ms.send({ type: "thinking", text: delta.delta });
+                }
+                break;
+            }
+
+            case "tool_execution_start":
+                if (BRIDGE_TOOLS.has(event.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: event.toolCallId,
+                    name: event.toolName,
+                    caller: "backend",
+                    args: event.args ?? {}
+                });
+                break;
+
+            case "tool_execution_end":
+                if (BRIDGE_TOOLS.has(event.toolName)) break;
+                ms.send({
+                    type: "tool-call",
+                    status: event.isError ? "error" : "success",
+                    id: event.toolCallId,
+                    name: event.toolName,
+                    caller: "backend",
+                    args: event.args ?? {},
+                    result: event.result
+                });
+                break;
+
+            case "agent_end":
+                ms.end();
+                break;
+        }
+    });
+
+    return agent;
+}</pre></div>
+</div>
+  <p style="margin-top:14px">订阅是同步回调，不要在里面做长耗时操作；<code>ms.send</code> 只是写 HTTP，足够快。需要落库就丢到队列，别阻塞循环。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>工具与多轮</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const readFileTool = {
+    name: "readFile",
+    description: "读取项目内文本文件",
+    parameters: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"]
+    },
+    async execute({ path }: { path: string }) {
+        return await fs.readFile(path, "utf8");
+    }
+};</pre></div>
+</div>
+  <p style="margin-top:14px">Pi 的工具是“带 <code>execute</code> 的对象数组”，没有 zod 包装。前端工具同样没有原生支持：把 <code>execute</code> 换成“发 pending 并等待回传”（<a href="{{base}}guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a>）。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">tools.ts · 前端工具</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createBridge, createClientTool } from "./bridge"; // 第 28 页
+
+const bridge = createBridge((event) =&gt; ms.send(event));
+// showPlanDescription 是第 28 页里的 ToolDescription
+const showPlanClient = createClientTool(showPlanDescription, bridge);
+
+const showPlanTool = {
+    name: "showPlan",
+    description: "在页面上展示计划并等待确认",
+    parameters: {
+        type: "object",
+        properties: { content: { type: "string" } },
+        required: ["content"]
+    },
+    async execute(args: Record&lt;string, unknown&gt;) {
+        return await showPlanClient.execute(args);
+    }
+};</pre></div>
+</div>
+  <p style="margin-top:14px">Pi 自己会发 <code>tool_execution_start/end</code>，适配器要按工具名跳过 <code>showPlan</code>；否则桥接和 Pi 各发一遍。后端工具不要包桥接。</p>
+  <p>多轮时把页面传来的 <code>ChatMessage[]</code> 塞进 <code>initialState.messages</code>，不要只发最后一句；Pi 不会替你保存跨请求历史。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>浏览器：streamProxy</h2></div>
+  <div class="prose">
+  <p>Pi 可以在浏览器里跑循环，但模型 Key 不能进页面。推荐两条路：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>方式</th><th>做什么</th><th>代价</th></tr></thead>
+  <tbody>
+    <tr><td><code>streamProxy</code></td><td>后端把 Agent 事件流转发给浏览器，页面只消费</td><td>多一层代理，需鉴权</td></tr>
+    <tr><td>服务端 Agent</td><td>循环完全在 Node，页面只收 SSE</td><td>浏览器离线不可用</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">如果只是“在浏览器显示 Pi 的流”，<code>streamProxy</code> 是最短路径；如果要页面执行工具，仍要走回传端点，和 <code>caller: "frontend"</code> 的规则完全一样。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>坑</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>事件名不是协议名</b>：<code>message_update</code> 不等于 <code>text</code>，必须解出 <code>assistantMessageEvent</code> 再发。</li>
+    <li><b>增量类型会变</b>：<code>text_delta</code> / <code>thinking_delta</code> 之外还有工具调用增量；用 <code>default</code> 忽略未知类型，别抛错。</li>
+    <li><b><code>isError</code></b>：工具执行失败不会抛异常，只置 <code>isError</code>；不发 <code>error</code> 页面会一直是成功态。</li>
+    <li><b><code>agent_end</code></b> 可能触发多次（子循环/重试）；<code>ms.end()</code> 要幂等，重复调用不能报错。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>文本只出现一次，不因 <code>message_end</code> 重复；</li>
+    <li>工具成功与失败各一次，id 与页面卡片一致；</li>
+    <li>连续两轮对话，Pi 能记住上一轮（<code>initialState.messages</code> 带上了历史）；</li>
+    <li>停止后不再出现 <code>tool_execution_start</code>。</li>
+  </ol>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-langchain.html"><span class="dir">← 上一页</span><span class="name">LangChain 家族</span></a>
+<a class="next" href="{{base}}guide/agent-ai-sdk.html"><span class="dir">下一页 →</span><span class="name">AI SDK</span></a>
+  </nav>

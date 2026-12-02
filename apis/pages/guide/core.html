@@ -1,6 +1,6 @@
 <!--meta {"title": "装框架 · auipage 文档", "desc": "把前几章散落的流式拼接、工具状态、会话历史收进 Adapter + Runtime，由 AuiPage 统一驱动。", "section": "guide", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>装框架</span></div>
-<h1><em>Guide 06</em>装框架</h1>
+<h1><em>Guide 08</em>装框架</h1>
 <p class="lede">代码开始散在每个事件回调里时，把它们收进两个接口：Adapter 管数据，Runtime 管界面。<code>AuiPage</code> 只负责在正确的时候调用它们。</p>
 <div class="badges"><span class="badge hi">AuiPage</span><span class="badge">3 Adapter</span><span class="badge">2 Runtime</span></div></div>
 
@@ -154,25 +154,26 @@ run: ({ messages, context }) =&gt; {
 });</pre></div>
 </div>
   <p style="margin-top:14px">完整时序（工具两次回调、执行中切会话、任务生命周期事件）见
-  <a href="{{base}}packages/core.html">core 参考</a>。</p>
+  <a href="{{base}}packages/core-auipage.html">core 参考</a>。</p>
 </div>
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">05</span><h2>四种常见组合</h2></div>
+  <div class="block-head"><span class="idx">05</span><h2>它按什么顺序调用你</h2></div>
   <div class="prose">
-  <p>没有“标准全家桶”。按项目形态挑一种即可，后面想加再补：</p>
+  <p>装配好之后，一次 <code>sendMessage</code> 的调用顺序是固定的。知道这个顺序，调试时就知道该在哪一步打断点：</p>
   <div class="table-wrap"><table class="spec">
-  <thead><tr><th>组合</th><th>适合什么项目</th><th>页面侧</th></tr></thead>
+  <thead><tr><th>#</th><th>调用</th><th>此刻历史里有没有这轮</th></tr></thead>
   <tbody>
-    <tr><td><code>model</code></td><td>脚本、CLI、批处理，只要模型输出</td><td>不需要</td></tr>
-    <tr><td><code>model</code> + <code>agent</code></td><td>服务端跑工具循环，前端自己画</td><td>自己处理 SSE 与渲染</td></tr>
-    <tr><td><code>core</code> + <code>agent</code></td><td>完整智能体网页：会话、历史、工具卡片</td><td>两个 Runtime</td></tr>
-    <tr><td><code>core</code> + 自己的 transport</td><td>已有后端协议，或要用假数据做 UI</td><td>两个 Runtime</td></tr>
+    <tr><td>1</td><td><code>task:start</code> 事件；<code>isExecuting = true</code></td><td>没有</td></tr>
+    <tr><td>2</td><td><code>ChatTransport.run({ messages, context })</code>，同步拿到生成器</td><td>没有；<code>context.history</code> 是之前所有轮</td></tr>
+    <tr><td>3</td><td>回显用户消息：<code>ChatContent.append(role, part)</code></td><td>没有</td></tr>
+    <tr><td>4</td><td>循环 <code>generator.next()</code> → 每个片段 <code>append</code></td><td>没有</td></tr>
+    <tr><td>5</td><td>流正常结束 → <code>MessageHistory.append(threadId, group)</code></td><td>写入后才有</td></tr>
+    <tr><td>6</td><td><code>task:end</code> 事件；<code>isExecuting = false</code></td><td>有（complete / stopped 时）</td></tr>
   </tbody>
 </table></div>
-  <p style="margin-top:14px">注意 <code>core</code> 与 <code>agent</code> 不是绑定关系：<code>ChatTransportAdapter.run</code> 里放什么都行，
-  包括一个只 yield 固定文本的生成器。</p>
+  <p style="margin-top:14px">四种收尾的差别只在第 5 步：<code>complete</code> 不带 <code>status</code>，<code>stopped</code> / <code>cancelled</code> 都照常调 <code>MessageHistory.append</code> 并带对应标记；<code>cancelled</code> 还会在 <code>task:end</code> 里带 <code>displayed</code>（页面需要撤掉哪些片段），是否真正保留由 adapter 决定；<code>error</code> 默认不入库，但已生成的内容仍在 <code>currentMessages</code> 里，业务可以自行决定。</p>
 </div>
 </section>
 
@@ -195,5 +196,5 @@ run: ({ messages, context }) =&gt; {
 
 <nav class="pager">
 <a href="{{base}}guide/tool.html"><span class="dir">← 上一页</span><span class="name">让模型做事</span></a>
-<a class="next" href="{{base}}guide/ui.html"><span class="dir">下一页 →</span><span class="name">换界面</span></a>
+<a class="next" href="{{base}}guide/ports.html"><span class="dir">下一页 →</span><span class="name">两条接缝</span></a>
   </nav>

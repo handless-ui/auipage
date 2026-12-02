@@ -1,0 +1,165 @@
+<!--meta {"title": "工具桥接与唤醒：MessageStream、回传与多实例 · auipage 文档", "desc": "ms 只有 send / end 两个函数；桥接层负责回传端点、三种唤醒通道和多实例。工具定义、CreateTool 与事件归属见第 28 页。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>工具桥接</span></div>
+<h1><em>Guide · 工具</em>桥接与唤醒：把 pending 送到页面</h1>
+<p class="lede"><code>ms</code> 不是 SDK，只有 <code>send</code> / <code>end</code> 两个函数。这一页只讲桥接层：怎么把 pending 写进 SSE、怎么接住页面回传、多个实例时怎么唤醒。工具对象与 <code>CreateTool</code> 的完整拆解见第 28 页。</p>
+<div class="badges"><span class="badge hi">前后端工具</span><span class="badge">桥接</span><span class="badge">0.2.1</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>先把结论说死：ms 只有两个函数</h2></div>
+  <div class="prose">
+  <p><code>MessageStream</code> 的源码只有五行：构造时保存两个回调，实例上就两个属性。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">packages/core/src/MessageStream.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>function MessageStream(send, end) {
+    this.send = send || EmptyFunction;
+    this.end = end || EmptyFunction;
+}</pre></div>
+</div>
+  <p style="margin-top:14px">所以：</p>
+  <ul>
+    <li><code>ms.send(event)</code>：把一条 <code>StreamEvent</code> 原样交给构造时传入的 <code>send</code>；</li>
+    <li><code>ms.end()</code>：调用构造时传入的 <code>end</code>；</li>
+    <li>它<b>不做</b> SSE 编码、缓冲、重连、心跳、事件校验，也不管你写的是 HTTP 还是 WebSocket；</li>
+    <li>不传回调时两个属性都是空函数，<b>调用不会报错，也什么都不发</b> —— 调试时“为什么页面没反应”，先查这里。</li>
+  </ul>
+  <div class="note" style="margin-top:14px">
+    <b>“ms 返回了什么”这个问法本身要改</b>：<code>ms</code> 不是某个函数的返回值，而是你 <code>new MessageStream(...)</code> 造出来的实例。
+    真正要问的是“<code>send</code> 回调里做了什么”，答案通常是 <code>res.write("data: ...\n\n")</code>。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端怎么造 ms</h2></div>
+  <div class="prose">
+  <p>标准做法是把 <code>res</code> 包成两个函数，并在写之前判断连接是否已关闭：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">server.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const ms = new MessageStream(
+    function (event) {
+        if (res.writableEnded) return;      // 用户点了停止，连接已关
+        res.write("data: " + JSON.stringify(event) + "\n\n");
+    },
+    function () {
+        if (res.writableEnded) return;
+        res.end();
+    }
+);</pre></div>
+</div>
+  <p style="margin-top:14px">一个 HTTP 响应配一个 <code>ms</code>，不要跨请求复用。别在 <code>send</code> 里做异步排队：它应当是同步写，背压交给 Node 的 <code>res</code> 处理；真正的流控在模型侧（<code>stream: true</code> 本身就是逐块产出）。</p>
+  <p><code>ms</code> 通常还要和 <code>AbortController</code> 一起用：<code>res.on("close", () =&gt; controller.abort())</code>，把 <code>signal</code> 透传给模型请求，否则用户停止只是页面停了，服务端还在烧 token。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>发什么、按什么顺序发</h2></div>
+  <div class="prose">
+  <p><code>ms</code> 不挑事件，但一次完整对话有惯用顺序：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>时机</th><th>发什么</th><th>谁发</th></tr></thead>
+  <tbody>
+    <tr><td>开始请求</td><td><code>{ type: "loading", text: "思考中..." }</code>（可选）</td><td>服务端 / 适配器</td></tr>
+    <tr><td>模型 reasoning</td><td><code>{ type: "thinking", text: 增量 }</code></td><td><code>thinkback</code> 回调</td></tr>
+    <tr><td>模型正文</td><td><code>{ type: "text", text: 增量 }</code></td><td><code>logback</code> 回调</td></tr>
+    <tr><td>模型要调工具</td><td><code>tool-call · pending</code></td><td><code>CreateTool</code> / 包装器</td></tr>
+    <tr><td>工具结束</td><td><code>tool-call · success / error</code> + <code>result</code></td><td>同上</td></tr>
+    <tr><td>全部结束</td><td>最后一条 <code>text</code>，然后 <code>ms.end()</code></td><td>编排代码</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><b>不要手动拼工具事件</b>。工具的三态由 <code>CreateTool</code>（或你的包装器 / 框架原生事件）负责发；编排层只发文本和 <code>end</code>，否则很容易出现“只有 pending 没有 success”的僵尸卡片。</p>
+  <div class="note" style="margin-top:14px">
+    <b>顺序不能反</b>：<code>pending</code> 必须在真正执行前发出，<code>success</code> 必须在结果拿到后发出。
+    先发 <code>success</code> 再执行，页面会提前收尾；<code>pending</code> 发晚了，用户只会看到一段空白等待。
+  </div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>工具定义：交给 CreateTool 或等价工厂</h2></div>
+  <div class="prose">
+  <p><code>CreateTool</code> 的完整拆解、三种接法、前端工具挂起、事件归属和可直接复制的 <code>create-tool.ts</code> 已独立到 <a href="{{base}}guide/create-tool.html#case-overview">第 28 页 · 三种接法</a>。本页不再重复那段代码，只保留桥接层必须守住的三条边界：</p>
+  <ul>
+    <li><b>后端工具</b>：有 <code>execute</code>，服务端执行；发 <code>pending</code>、执行、发 <code>success/error</code>。框架自己发工具事件时，不要再包一层。</li>
+    <li><b>前端工具</b>：没有 <code>execute</code>，桥接层生成 id、先建 Promise 再发 <code>pending</code>，页面回传后唤醒。</li>
+    <li><b>事件归属</b>：一个工具 id 只能有一个来源。前端工具让桥接层发、框架适配器按工具名跳过；后端工具让框架发，或框架完全不发时再由桥接补。</li>
+  </ul>
+  <div class="note" style="margin-top:14px"><b>不要再手写第二套实现</b>：本页保留 <code>ms</code>、回传端点、三种唤醒通道和多实例；工具对象本身按第 28 页的 <code>create-tool.ts</code> 或 <code>@auipage/agent</code> 的 <code>CreateTool</code> 来。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>三种唤醒通道，按部署选</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>通道</th><th>适用</th><th>优点</th><th>代价</th></tr></thead>
+  <tbody>
+    <tr><td><code>globalThis[id]</code></td><td>单进程 demo、本地工具</td><td>零依赖，<code>CreateTool</code> 原生就是这样</td><td>多实例失效；id 泄露就能被任意唤醒；进程重启全丢</td></tr>
+    <tr><td><code>Map</code> + HTTP 端点</td><td>生产单实例</td><td>可校验会话、可幂等、可统计</td><td>要自己写端点与清理逻辑</td></tr>
+    <tr><td>Redis / 消息队列</td><td>多实例、Serverless</td><td>回传落到哪台都能唤醒</td><td>多一层基础设施；要处理 TTL 与重复消费</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><b>Serverless 特别注意</b>：SSE 连接和回传请求可能打到不同实例，<code>globalThis</code> 必然找不到。要么粘性会话，要么 Redis。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>各个框架往哪塞</h2></div>
+  <div class="prose">
+  <p>桥接层是框架无关的，差异只在“工具对象长什么样、execute 放在哪个字段”。把两个工厂的结果塞进各自的工具定义即可：</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>框架</th><th>塞法</th><th>注意</th></tr></thead>
+  <tbody>
+    <tr><td>自研循环</td><td>直接把 <code>createClientTool</code> / <code>wrapBackendTool</code> 放进 tools 数组</td><td>循环必须 <code>await</code> 每个 execute</td></tr>
+    <tr><td>@auipage/agent</td><td>用原生 <code>CreateTool.create</code></td><td>不用再包一层；它已经处理了 Promise 与超时</td></tr>
+    <tr><td>Mastra</td><td><code>createTool({...}).execute</code> 里调用包装器</td><td>Mastra 的 schema 要转成 <code>ToolDescription.parameters</code></td></tr>
+    <tr><td>LangChain</td><td><code>tool(fn, { name, description, schema })</code> 的 fn 里等桥接</td><td>zod schema 与 JSON Schema 要对齐，否则模型参数对不上</td></tr>
+    <tr><td>LangGraph</td><td>工具节点里调用包装器；或改用 <code>interrupt</code></td><td>两种模式不要混用同一工具</td></tr>
+    <tr><td>DeepAgent</td><td>交给内置 task 工具；自定义工具塞进 subagent 的 tools</td><td>子智能体的输出要标注 namespace，前端才好归属</td></tr>
+    <tr><td>Pi</td><td><code>tools</code> 数组的 <code>execute</code> 用包装器</td><td>Pi 的 <code>tool_execution_start/end</code> 与你发的事件是两套，别重复发</td></tr>
+    <tr><td>Vercel AI SDK</td><td><code>tool({ description, inputSchema, execute })</code></td><td><code>execute</code> 用包装器；不要同时开客户端工具</td></tr>
+    <tr><td>OpenAI Agents SDK</td><td><code>functionTool</code> 的 execute 用包装器</td><td>前端工具优先用 <code>tool_approval_requested</code> 审批流</td></tr>
+    <tr><td>CrewAI</td><td><code>@tool</code> 装饰的函数里发事件、等 HTTP 回传</td><td>Python 侧没有 <code>ms</code>，自己维护 pending 字典</td></tr>
+    <tr><td>Coze</td><td>不塞桥接，走平台端插件：<code>requires_action</code> → <code>submit_tool_outputs</code></td><td>工具执行权在平台，页面只提交结果</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">表里每个框架的具体事件名、完整代码，在对应的对接页展开；这里只保证“桥接件能塞进去”。前端工具别忘了让适配器按工具名跳过框架自己的事件。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">07</span><h2>安全与常见故障</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td>页面工具卡片一直“执行中”</td><td>页面没注册同名 <code>execute</code>；或 <code>response</code> 没配</td><td>查 <code>tools_execute</code> 与适配器 <code>response</code></td></tr>
+    <tr><td>服务端等到超时</td><td>回传端点没被调用，或 id 对不上</td><td>比对三态事件里的 <code>id</code>，确认端点收到同一串</td></tr>
+    <tr><td>多实例偶发“唤醒失败”</td><td><code>globalThis</code> 只在当前进程有效</td><td>换 Map + Redis，或做会话粘性</td></tr>
+    <tr><td>错误结果变成 <code>{}</code></td><td><code>Error</code> 过 JSON 序列化</td><td>发事件前 <code>String(error)</code></td></tr>
+    <tr><td>页面同步回传时服务端没收到</td><td>先 <code>send</code> 后建 Promise</td><td>先建 Promise，再发 <code>pending</code></td></tr>
+    <tr><td>重复回传导致二次执行</td><td>端点无幂等</td><td><code>resolve</code> 返回 false 时回 409，不重复结算</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><b>把 id 当成能力凭证</b>：谁能提交这个 id，谁就能决定工具结果。生产环境至少做三件事 —— id 带随机段、回传时校验会话/任务归属、给 pending 设 TTL。不要用自增 id，也不要把 id 写进前端可见的日志。</p>
+  <p><b>页面刷新即作废</b>：刷新会丢掉所有页面侧状态，服务端挂起的 Promise 只能超时或 abort。不要试图“恢复”一次工具调用；正确做法是把这一轮标记为 cancelled，让用户重发。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">08</span><h2>最小验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>后端工具：页面能看到 <code>pending → success</code> 两张状态，卡上有结果；</li>
+    <li>前端工具：服务端挂起时页面弹窗，确认后对话继续，历史里能看到 <code>ui.result</code>；</li>
+    <li>超时：把 <code>timeout</code> 调到 1 秒，页面不操作，服务端能收到 error 并继续对话；</li>
+    <li>断线：执行中关闭页面，服务端在 <code>res close</code> 后 abort，不留下 pending；</li>
+    <li>重复回传：同一 id 提交两次，第二次返回 409，不产生第二次工具结果。</li>
+  </ol>
+  <p>这五条过了，桥接层就是可靠的。接下来按 <b>12 类框架矩阵</b> 选一个入口，看它的流事件怎么翻译成这四类片段。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/create-tool.html"><span class="dir">← 上一页</span><span class="name">CreateTool</span></a>
+<a class="next" href="{{base}}packages/index.html"><span class="dir">下一页 →</span><span class="name">API 索引</span></a>
+  </nav>

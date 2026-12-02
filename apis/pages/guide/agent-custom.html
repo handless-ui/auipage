@@ -1,0 +1,303 @@
+<!--meta {"title": "自研智能体 · auipage 文档", "desc": "不依赖任何 Agent 框架，用一次模型请求 + 一个工具循环 + 一条 SSE 把协议跑通；含服务端完整代码、客户端适配器和四个易错点。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>自研</span></div>
+<h1><em>Guide · 对接</em>自研智能体：不装框架</h1>
+<p class="lede">循环就是一个 <code>while</code>：调模型、收 tool_calls、执行、把结果塞回消息，直到模型不再要工具。这一页把这套循环写成可直接跑的服务端，再接上页面。</p>
+<div class="badges"><span class="badge hi">零框架</span><span class="badge">Node / SSE</span><span class="badge">0.2.1</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>什么时候选自研</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>适合</th><th>不适合</th></tr></thead>
+  <tbody>
+    <tr><td>循环逻辑简单，只有“模型 + 工具”</td><td>需要图编排、断点恢复、子智能体</td></tr>
+    <tr><td>要精确控制每一轮消息与工具顺序</td><td>需要多人协作、审批流、可视化 trace</td></tr>
+    <tr><td>不想引入框架版本负担</td><td>团队已经在用某个框架，且已有工具生态</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">自研不代表“从零造轮子”：模型请求、SSE、历史转换仍然用 <code>@auipage/core</code> 的 <code>MessageStream</code>，只是不引入 Agent 框架的循环。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端：一个 handler 跑完整轮</h2></div>
+  <div class="prose">
+  <p>下面的代码用 OpenAI 兼容接口（OpenAI、DeepSeek、通义、vLLM 都可），工具是普通对象，不依赖 <code>CreateTool</code>。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">server.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import express from "express";
+import OpenAI from "openai";
+import { MessageStream } from "@auipage/core";
+
+const app = express();
+app.use(express.json());
+
+const client = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+    baseURL: process.env.OPENAI_BASE_URL // 换供应商时只改这里
+});
+
+type Tool = {
+    description: {
+        type: "function";
+        function: { name: string; description: string; parameters: object };
+    };
+    execute: (args: any) =&gt; Promise&lt;unknown&gt;;
+};
+
+const tools: Tool[] = [readFileTool, searchDocsTool];
+
+app.post("/chat", async (req, res) =&gt; {
+    const { messages: incoming = [] } = req.body;
+
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    });
+
+    const ms = new MessageStream(
+        (event) =&gt; res.write("data: " + JSON.stringify(event) + "\n\n"),
+        () =&gt; res.end()
+    );
+
+    const controller = new AbortController();
+    res.on("close", () =&gt; {
+        if (!res.writableEnded) controller.abort(); // 正常结束不算断连
+    });
+
+    const messages: any[] = [
+        { role: "system", content: "你是文档助手，回答前先查资料。" },
+        ...incoming
+    ];
+
+    try {
+        for (let step = 0; step &lt; 8; step++) {
+            ms.send({ type: "loading", text: "思考中" });
+
+            const stream = await client.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages,
+                tools: tools.map((t) =&gt; t.description),
+                stream: true
+            }, { signal: controller.signal });
+
+            let text = "";
+            const calls: any[] = [];
+
+            for await (const chunk of stream) {
+                const delta = chunk.choices[0] &amp;&amp; chunk.choices[0].delta;
+                if (!delta) continue;
+
+                if (delta.content) {
+                    text += delta.content;
+                    ms.send({ type: "text", text: delta.content }); // 增量，不是整段
+                }
+
+                for (const call of delta.tool_calls || []) {
+                    const slot = calls[call.index] || (calls[call.index] = {
+                        id: call.id,
+                        type: "function",
+                        function: { name: "", arguments: "" }
+                    });
+                    if (call.id) slot.id = call.id;
+                    if (call.function?.name) slot.function.name += call.function.name;
+                    if (call.function?.arguments) {
+                        slot.function.arguments += call.function.arguments;
+                    }
+                }
+            }
+
+            // 本轮 assistant 消息必须带回 tool_calls，否则下一轮模型不知道调用过什么
+            messages.push({
+                role: "assistant",
+                content: text || null,
+                tool_calls: calls.length ? calls : undefined
+            });
+
+            if (!calls.length) break;
+
+            for (const call of calls) {
+                const name = call.function.name;
+                const tool = tools.find((t) =&gt; t.description.function.name === name);
+                const id = call.id || name + "_" + Date.now();
+                let args: unknown = {};
+
+                try {
+                    args = JSON.parse(call.function.arguments || "{}");
+                } catch {
+                    ms.send({
+                        type: "tool-call", status: "pending",
+                        id, name, caller: "backend", args: {}
+                    });
+                    ms.send({
+                        type: "tool-call", status: "error",
+                        id, name, caller: "backend", args: {}, result: "参数解析失败"
+                    });
+                    messages.push({ role: "tool", tool_call_id: id, content: "参数解析失败" });
+                    continue;
+                }
+
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id, name, caller: "backend", args
+                });
+
+                let result: unknown;
+                let status: "success" | "error" = "success";
+                try {
+                    if (!tool) throw new Error("工具不存在：" + name);
+                    result = await tool.execute(args);
+                } catch (error) {
+                    status = "error";
+                    result = String(error);
+                }
+
+                ms.send({ type: "tool-call", status, id, name, caller: "backend", args, result });
+                messages.push({
+                    role: "tool", tool_call_id: id,
+                    content: JSON.stringify(result)
+                });
+            }
+        }
+    } catch (error) {
+        ms.send({ type: "text", text: "运行出错：" + String(error) });
+    } finally {
+        ms.end();
+    }
+});
+
+app.listen(3000);</pre></div>
+</div>
+  <p style="margin-top:14px">这段代码对应协议页的四种片段：<code>loading</code>、<code>text</code>、<code>tool-call</code>，结束时 <code>end</code>。没有第五种。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>工具定义：一个描述 + 一个执行</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>export const readFileTool = {
+    description: {
+        type: "function" as const,
+        function: {
+            name: "readFile",
+            description: "读取项目内文本文件",
+            parameters: {
+                type: "object",
+                properties: { path: { type: "string" } },
+                required: ["path"]
+            }
+        }
+    },
+    async execute({ path }: { path: string }) {
+        return await fs.readFile(path, "utf8");
+    }
+};</pre></div>
+</div>
+  <p style="margin-top:14px">描述里的 <code>name</code> 必须与页面注册的工具同名；参数用 JSON Schema，不要用 zod 对象直接塞给模型。工具内部抛错不用包装成“成功”，循环会把 <code>error</code> 文本回给模型，模型自己决定重试还是解释。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>客户端：把 SSE 变成生成器</h2></div>
+  <div class="prose">
+  <p>页面侧只做两件事：把请求发出去，把 SSE 块解析成 <code>ContentPart</code> 后 <code>yield</code>。下面这段所有框架页都复用。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { ChatTransportAdapter, toModelMessages } from "@auipage/core";
+
+async function* readSSE(response: Response) {
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // 按空行切块；只取 data: 行，多行用 \n 拼
+        let index;
+        while ((index = buffer.indexOf("\n\n")) !== -1) {
+            const block = buffer.slice(0, index);
+            buffer = buffer.slice(index + 2);
+
+            const data = block
+                .split("\n")
+                .filter((line) =&gt; line.startsWith("data:"))
+                .map((line) =&gt; line.slice(5).trimStart())
+                .join("\n");
+
+            if (data) yield JSON.parse(data);
+        }
+    }
+}
+
+export const transport = new ChatTransportAdapter({
+    async *run({ messages, context }) {
+        const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                // 历史 + 本轮都由页面转成线上消息，服务端不再猜格式
+                messages: toModelMessages([...context.history, messages[0]])
+            }),
+            signal: context.signal
+        });
+
+        for await (const event of readSSE(response)) {
+            yield event; // 服务端已经按协议发，不用再转
+        }
+    },
+
+    // 前端工具结果回传（本页没有前端工具，留空也可）
+    async response(name, data) {
+        if (name === "tool-result") {
+            await fetch("/api/chat/tool-result", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+        }
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px"><b>别用 <code>TextDecoder</code> 逐块 <code>split</code></b>：一个 UTF-8 汉字可能被切在两个 chunk 里。上面保留了不完整的尾巴，等下一块再拼。SSE 的 <code>event:</code> 行直接丢弃，路由只靠 JSON 里的 <code>type</code>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>四个易错点</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td>模型第二轮说“没有工具结果”</td><td>assistant 消息没带 <code>tool_calls</code>，或 <code>tool_call_id</code> 对不上</td><td>原样回填 <code>assistant.tool_calls</code> 与 <code>role:"tool"</code> 消息</td></tr>
+    <tr><td>同一轮多个工具，卡片先成功后失败</td><td>并行执行但共用一个 id</td><td>每个 call 用自己的 id，事件按 id 更新</td></tr>
+    <tr><td>页面关闭后服务端还在烧 token</td><td>没接 <code>req.on("close")</code></td><td>abort 透传给模型请求</td></tr>
+    <tr><td>文字一段一段重复</td><td>把累计文本当增量发</td><td><code>text</code> 只发本次 delta</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">自研循环最容易漏的是“工具结果回填顺序”：OpenAI 兼容接口要求 <code>tool</code> 消息紧跟在带 <code>tool_calls</code> 的 assistant 消息之后；中间插一条普通用户消息，下一轮会 400。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>最小验收</h2></div>
+  <div class="prose">
+  <ol>
+    <li>问一个不需要工具的问题：只看到 <code>loading</code> → <code>text</code>，结束无报错；</li>
+    <li>问一个需要工具的问题：卡片 <code>pending</code> → <code>success</code>，模型基于结果继续回答；</li>
+    <li>工具抛错：卡片变 <code>error</code>，对话继续而不是整轮失败；</li>
+    <li>页面点“停止”：服务端请求被 abort，日志里没有继续请求模型。</li>
+  </ol>
+  <p>这四条过了，再去看框架页：它们只是把“模型请求 + 工具执行”换成框架的写法，输出仍然是这四种片段。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/protocol.html"><span class="dir">← 上一页</span><span class="name">事件协议</span></a>
+<a class="next" href="{{base}}guide/agent-auipage.html"><span class="dir">下一页 →</span><span class="name">@auipage/agent</span></a>
+  </nav>

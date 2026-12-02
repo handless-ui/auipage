@@ -1,6 +1,6 @@
 # [@auipage/model](https://github.com/handless-ui/auipage)
 
-OpenAI 风格 `chat/completions` 的零依赖封装：请求拼装、SSE 增量解析、`tool_calls` 切片拼接、`<think>` 标签剥离，一次给你收好。
+OpenAI 风格 `chat/completions` 的轻封装，不引入第三方依赖：请求拼装、SSE 增量解析、`tool_calls` 切片拼接、`<think>` 标签剥离，一次给你收好。
 
 <p>
     <a href="https://zxl20070701.github.io/toolbox/#/npm-download?packages=@auipage/model&interval=7">
@@ -66,7 +66,7 @@ npm install --save @auipage/model
 | 想完全掌控 | 原生 `fetch` + 自己解析 SSE | 上面四件脏活得自己写 |
 | 只用非流式 | 原生 `fetch` 一次 POST | 没有增量回调，但代码最短 |
 
-它适合“**想零依赖、又要一个能直接跑的 OpenAI 兼容客户端**”的场景。如果你已经在用某家的官方 SDK，没有必要为了统一而换掉。
+它适合“**不引第三方依赖、又要一个能直接跑的 OpenAI 兼容客户端**”的场景。如果你已经在用某家的官方 SDK，没有必要为了统一而换掉。
 
 ## 它在哪一环
 

@@ -1,0 +1,122 @@
+<!--meta {"title": "选包与组合 · auipage 文档", "desc": "按项目形态选包：四种典型组合、依赖方向、版本对齐，以及什么时候不该再拆。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>选包与组合</span></div>
+<h1><em>Guide 11</em>选包与组合</h1>
+<p class="lede">教程走完了。这一章回答最后一个问题：你的项目到底该装哪几个包、智能体放在哪、什么时候“不装”反而更好。</p>
+<div class="badges"><span class="badge hi">选型</span><span class="badge">组合</span><span class="badge">版本对齐</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>三个问题，定下装什么</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>问题</th><th>答案</th><th>结论</th></tr></thead>
+  <tbody>
+    <tr><td>智能体在哪跑？</td><td>已有服务 / 自己的后端 / 页面里 / 第三方平台</td><td>决定要不要 <code>agent</code> + <code>model</code>，还是只装 <code>core</code></td></tr>
+    <tr><td>要不要会话列表与历史？</td><td>要 / 只要一个聊天框</td><td>决定要不要 <code>core</code>，还是自己维护数组</td></tr>
+    <tr><td>会换 UI 框架吗？</td><td>会 / 一辈子一个框架</td><td>决定 Adapter + Runtime 这套抽象值不值得</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">三个问题里有两个答“要”，<code>core</code> 就值得；只答一个，手写更轻。智能体不在页面里，就不要装 <code>agent</code>——页面侧只需要一个 <code>ChatTransportAdapter</code>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>四种典型组合</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>组合</th><th>装</th><th>适合</th></tr></thead>
+  <tbody>
+    <tr><td>A · 纯界面</td><td><code>core</code></td><td>已有 Agent 服务 / 第三方平台，页面只负责对话与工具卡</td></tr>
+    <tr><td>B · 服务端循环</td><td><code>agent</code> + <code>model</code> + <code>core</code></td><td>自己的后端跑 <code>@auipage/agent</code>，页面用 <code>core</code> 接</td></tr>
+    <tr><td>C · 前端内置</td><td><code>agent</code> + <code>model</code> + <code>core</code></td><td>Demo、本地模型、无后端；key 暴露，只适合受控环境</td></tr>
+    <tr><td>D · 只要读取</td><td><code>fetch</code></td><td>脚本、CLI、批处理，自己解析流，不需要 UI</td></tr>
+  </tbody>
+</table></div>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre># A
+npm i @auipage/core
+
+# B / C
+npm i @auipage/core @auipage/agent @auipage/model
+
+# D
+npm i @auipage/fetch</pre></div>
+</div>
+  <p style="margin-top:14px">没有“标准全家桶”。<code>core</code> 与 <code>agent</code> 不是绑定关系：<code>ChatTransportAdapter.run</code> 里可以放 <code>@auipage/agent</code>，也可以放 Mastra、Coze、一个只 yield 固定文本的假生成器。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>依赖方向：只能往下，不能回头</h2></div>
+  <div class="prose">
+  <figure class="dep-figure" role="group" aria-label="包依赖方向：agent 依赖 model，model 依赖 fetch，fetch 与 core 都只依赖 types；agent 与 core 互不依赖">
+    <div class="dep-head"><span>PACKAGE / DEPENDENCY</span><span>箭头指向被依赖的一方</span></div>
+    <div class="dep-chain">
+      <div class="dep-node"><b>@auipage/agent</b><small>循环 · 工具桥接</small></div>
+      <span class="dep-arrow">→</span>
+      <div class="dep-node"><b>@auipage/model</b><small>OpenAI 兼容 · SSE</small></div>
+      <span class="dep-arrow">→</span>
+      <div class="dep-node"><b>@auipage/fetch</b><small>跨端流式读取</small></div>
+      <span class="dep-arrow">→</span>
+      <div class="dep-node is-base"><b>@auipage/types</b><small>共享类型 · 零运行时</small></div>
+    </div>
+    <div class="dep-side">
+      <div class="dep-node is-side"><b>@auipage/core</b><small>页面状态机</small></div>
+      <p><b>独立分支：</b>core 也只依赖 <code>types</code>，和 <code>agent</code> 互不依赖。所以页面可以只装 core，服务端可以只装 agent + model，不需要把对方带上来。</p>
+    </div>
+    <figcaption class="dep-foot"><b>为什么不能回头：</b>箭头一旦反向，浏览器包就会带上模型 SDK，或者服务端被迫装上 UI 状态机。打包体积和密钥边界都会失守。</figcaption>
+  </figure>
+  <p style="margin-top:14px">这条方向决定了两件事：<b>服务端可以只装 <code>agent</code> + <code>model</code></b>，不需要把 UI 那一套带上去；<b>页面可以只装 <code>core</code></b>，不需要把模型 SDK 打进浏览器包。打包体积和密钥边界都因此干净。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>两条落地路径，先选 A</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>路径</th><th>结构</th><th>什么时候选</th></tr></thead>
+  <tbody>
+    <tr><td><b>A · 独立 Agent 服务</b></td><td>页面 → <code>ChatTransport</code> → 独立服务（任意语言）→ 模型</td><td>大多数项目；前后端可分开部署、分开扩容</td></tr>
+    <tr><td>B · 业务后端内嵌</td><td>页面 → 业务后端同一个进程里的 Agent 路由</td><td>已有 Java / Go / Python 后端，不想多一个服务</td></tr>
+    <tr><td>C · 纯前端</td><td>页面直接调模型</td><td>Demo、本地模型、内网工具；生产环境慎用</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">A 的好处是协议稳定：页面只认四类片段，服务端换框架、换语言都不影响前端。具体接口设计与目录划分，见 auipage-vue / auipage-react 的「后端主体设计」一章——两边是同一套方案，只是 UI 层不同。</p>
+  <p>选 B 时，唯一的要求是<b>路由输出真的是 SSE</b>：每条 <code>data: {ContentPart}</code> 后立即 flush，不要等缓冲。Java 的 <code>SseEmitter</code>、Go 的 <code>Flush()</code>、Python 的 <code>StreamingResponse</code> 都能做到，见第 24 页。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>版本对齐：五个包同一个号</h2></div>
+  <div class="prose">
+  <ul>
+    <li>当前基线 <b>0.2.1</b>。五个包必须同版本，混装 0.1.x 会出现 <code>MessageStream</code> 找不到、<code>tools</code> 结构对不上。</li>
+    <li><code>@auipage/agent</code> 从 <b>0.2.0</b> 起不再导出 <code>MessageStream</code>，改从 <code>@auipage/core</code> 导入。</li>
+    <li><code>CreateTool.create</code> 收的是<b>已组装</b>的 <code>{ description, execute? }</code>；<code>defineTool</code> 收的是<b>平铺</b>的 <code>{ name, description, parameters, ... }</code>。两者别混。</li>
+    <li>升级时先升 <code>types</code>，再升运行时包；TypeScript 会把不兼容点直接报出来。</li>
+  </ul>
+  <p style="margin-top:14px">本站所有页面按 0.2.1 写，标注「核对日期 2026-12」。跨大版本不承诺行为兼容，升级前先看各包 CHANGELOG。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>什么时候该停下</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>你的情况</th><th>更合适</th></tr></thead>
+  <tbody>
+    <tr><td>只有一个 React 聊天页、不换框架</td><td><code>assistant-ui</code>、Vercel AI SDK 的 <code>useChat</code></td></tr>
+    <tr><td>不需要会话列表和历史</td><td>一个消息数组 + 渲染循环</td></tr>
+    <tr><td>只接一家模型、只要文本</td><td>官方 SDK，连 <code>model</code> 都不用</td></tr>
+    <tr><td>要跨 DOM / React / Vue 复用同一套流程</td><td>Adapter + Runtime 才划算</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>判断标准：</b>如果你预计会换一次 UI 框架，或服务端要同时喂 Web 和桌面端，把流程抽出来值得；否则别为了“架构感”提前抽象。</p>
+  <p>教程到这里结束。接下来按你的智能体形态选一条对接路径：从 <a href="{{base}}guide/agent-matrix.html">智能体矩阵</a> 进，或直接看 <a href="{{base}}guide/protocol.html">事件协议</a>。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/ui.html"><span class="dir">← 上一页</span><span class="name">换界面</span></a>
+<a class="next" href="{{base}}guide/agent-matrix.html"><span class="dir">下一页 →</span><span class="name">智能体矩阵</span></a>
+  </nav>

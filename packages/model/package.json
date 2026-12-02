@@ -1,6 +1,6 @@
 {
     "name": "@auipage/model",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "@auipage/model",
     "type": "module",
     "types": "./types/index.d.ts",

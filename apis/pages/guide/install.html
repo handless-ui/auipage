@@ -1,0 +1,123 @@
+<!--meta {"title": "安装与工程结构 · auipage 文档", "desc": "五个包各管一段：装哪几个、目录怎么放、第一次构建要注意什么。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>安装与工程结构</span></div>
+<h1><em>Guide 03</em>安装与工程结构</h1>
+<p class="lede">auipage 不是一个包，是五个可以分开装的包。先把它们各自管什么弄清楚，再决定你的项目里该出现哪几个。</p>
+<div class="badges"><span class="badge hi">Node 18+</span><span class="badge">ESM</span><span class="badge">0.2.1</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>装之前，只要两样东西</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>需要</th><th>要求</th><th>为什么</th></tr></thead>
+  <tbody>
+    <tr><td>Node</td><td>18 及以上</td><td>服务端要用原生 <code>fetch</code> / <code>ReadableStream</code>，低于 18 得自己补 polyfill</td></tr>
+    <tr><td>包管理</td><td>npm / pnpm 均可</td><td>仓库本身用 pnpm workspace，但你自己的项目不必</td></tr>
+    <tr><td>模块格式</td><td>ESM</td><td>所有包都是 <code>"type": "module"</code>，<code>require</code> 请用 <code>dist/index.cjs</code> 那条导出</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">不需要构建器也能跑：浏览器直接 <code>import</code> 包的 <code>dist</code> 产物即可；需要打包时，Vite / Rollup / webpack 都能吃 ESM。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>五个包，各管一段</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>包</th><th>管什么</th><th>不管什么</th></tr></thead>
+  <tbody>
+    <tr><td><code>@auipage/types</code></td><td>事件、消息、工具、适配器的类型定义</td><td>没有运行时代码，只是契约</td></tr>
+    <tr><td><code>@auipage/fetch</code></td><td>跨端流式请求、SSE 切包</td><td>不认识模型，也不认识 <code>ContentPart</code></td></tr>
+    <tr><td><code>@auipage/model</code></td><td>OpenAI 兼容的 <code>chat/completions</code>：拼请求、解析增量、归并工具调用</td><td>不做多轮循环，不管页面状态</td></tr>
+    <tr><td><code>@auipage/agent</code></td><td>一轮工具循环、<code>CreateTool</code></td><td>不碰 DOM，不存历史；<code>MessageStream</code> 在 <code>core</code></td></tr>
+    <tr><td><code>@auipage/core</code></td><td><code>AuiPage</code> 状态机、三个 Adapter、两套 Runtime、<code>defineTool</code></td><td>不绑定 React / Vue，也不绑定具体后端协议</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">依赖方向是单向的：<code>core</code> 依赖 <code>types</code>；<code>model</code> 依赖 <code>fetch</code> 与 <code>types</code>；<code>agent</code> 依赖 <code>model</code> 与 <code>types</code>。<b>没有环</b>，所以可以只装其中一层。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>三种装法，对应三种项目</h2></div>
+  <div class="prose">
+  <p>先想清楚智能体在哪：页面里、你的服务端里、还是第三方平台。装法跟着走。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre># A. 只做界面，智能体在别处（最常见）
+npm i @auipage/core
+
+# B. 服务端也要自己跑循环
+npm i @auipage/agent @auipage/model
+
+# C. 只想要一个不绑 UI 的流式请求工具
+npm i @auipage/fetch</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>项目形态</th><th>装</th><th>下一章读什么</th></tr></thead>
+  <tbody>
+    <tr><td>页面接一个已有 Agent 服务</td><td><code>core</code></td><td><a href="{{base}}guide/protocol.html">事件协议</a> → <a href="{{base}}guide/agent-matrix.html">框架矩阵</a></td></tr>
+    <tr><td>服务端用 <code>@auipage/agent</code> 起循环</td><td><code>agent</code> + <code>model</code> + <code>core</code></td><td><a href="{{base}}guide/agent-auipage.html">@auipage/agent 对接</a></td></tr>
+    <tr><td>前端直连模型（Demo / 本地工具）</td><td><code>agent</code> + <code>model</code> + <code>core</code></td><td><a href="{{base}}guide/agent-frontend.html">前端内置智能体</a></td></tr>
+    <tr><td>完全自研服务端</td><td><code>core</code>（服务端另选）</td><td><a href="{{base}}guide/agent-custom.html">自研循环</a></td></tr>
+  </tbody>
+</table></div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>clone 示例时的目录</h2></div>
+  <div class="prose">
+  <p>仓库根目录就是一个可运行示例，同时装文档站源码。看清哪部分是“框架”、哪部分是“演示”：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">auipage/</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>packages/
+  types/      # 纯类型，无运行时
+  fetch/      # 跨端请求
+  model/      # OpenAI 兼容模型客户端
+  agent/      # 工具循环 + CreateTool
+  core/       # AuiPage + Adapter + Runtime
+
+src/          # 示例应用（页面、服务端接口、适配器装配）
+index.js      # 示例 dev server 入口
+apis/         # 本站文档的源码与构建脚本（与包无关）
+docs/         # 文档构建产物，不要手改</pre></div>
+</div>
+  <p style="margin-top:14px">你自己的项目只需要 <code>packages/</code> 里的包，<code>src/</code> 是可直接照抄的装配示例。<code>apis/</code> 与 <code>docs/</code> 只服务文档站。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>第一次构建</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>pnpm i          # 会触发 postinstall：装依赖 + 构建 packages
+npm run build   # 单独重新构建所有包
+npm run dev     # 起示例：http://127.0.0.1:20000/</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li>每个包都有 <code>types/</code>，TypeScript 项目直接得到声明；<code>exports</code> 里带 <code>development</code> 条件，本地联调走 <code>src</code>，发布走 <code>dist</code>。</li>
+    <li>五个包版本必须一致（当前都是 <b>0.2.1</b>）。混装 0.1.x 与 0.2.x 会出现 <code>MessageStream</code> 找不到、工具字段对不上这类问题。</li>
+    <li>构建产物在各自的 <code>dist/</code>，不要复制到业务目录里手改。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>三个最常见的错</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>报错</th><th>原因</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td><code>Cannot use import statement outside a module</code></td><td>项目是 CommonJS</td><td>加 <code>"type":"module"</code>，或改用 <code>require("@auipage/core/dist/index.cjs")</code></td></tr>
+    <tr><td><code>MessageStream is not exported</code></td><td>从 <code>@auipage/agent</code> 导入</td><td>改为从 <code>@auipage/core</code> 导入</td></tr>
+    <tr><td>类型提示缺失</td><td>只装了 <code>dist</code>、丢了 <code>types</code></td><td>确认 <code>node_modules/@auipage/*/types</code> 存在，<code>moduleResolution</code> 用 <code>bundler</code> 或 <code>node16</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">装好之后先别急着接模型。下一章把“一条消息从页面走到模型再回来”的六站走一遍，你会知道每一步该改哪个文件。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/start.html"><span class="dir">← 上一页</span><span class="name">跑起示例</span></a>
+<a class="next" href="{{base}}guide/pipeline.html"><span class="dir">下一页 →</span><span class="name">一条消息的全链路</span></a>
+  </nav>

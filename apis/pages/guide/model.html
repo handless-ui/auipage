@@ -1,74 +1,83 @@
-<!--meta {"title": "接真实模型 · auipage 文档", "desc": "把上一章的假回复换成真实模型：手写 chat/completions 解析，再用 @auipage/model 对比。", "section": "guide", "demos": false}-->
+<!--meta {"title": "接真实模型 · auipage 文档", "desc": "OpenAI 兼容流里有什么：正文增量、思考增量、按 index 分片的 tool_calls，以及 @auipage/model 怎么收口。", "section": "guide", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>接真实模型</span></div>
-<h1><em>Guide 04</em>接真实模型</h1>
-<p class="lede">上一章的回复是写死的。这一章把它换成任意 OpenAI 兼容服务，先自己解析，再决定要不要装 <code>@auipage/model</code>。</p>
-<div class="badges"><span class="badge hi">OpenAI 兼容</span><span class="badge">SSE</span><span class="badge">stream</span></div></div>
+<h1><em>Guide 06</em>接真实模型</h1>
+<p class="lede">上一章读的是通用 SSE 帧。这一章换成真实的 <code>chat/completions</code>：难点不在读，而在把分片到达的 <code>tool_calls</code> 拼成一个能执行的对象。</p>
+<div class="badges"><span class="badge hi">OpenAI 兼容</span><span class="badge">delta</span><span class="badge">tool_calls</span></div></div>
 
 <section class="block">
-  <div class="block-head"><span class="idx">01</span><h2>手写版：只多一段解析</h2></div>
+  <div class="block-head"><span class="idx">01</span><h2>一条 chunk 里可能有三种东西</h2></div>
   <div class="prose">
-  <p>协议没有变，还是 SSE，只是事件里的 JSON 变成了 <code>choices[0].delta</code>。把上一章的
-  <code>reply</code> 换成一次真实请求：</p>
   <div class="code">
-  <div class="code-head"><span class="file">server.js</span><button data-copy="">复制</button></div>
-  <div class="code-body"><pre>const baseURL = "http://localhost:11434/v1";   // 任意 OpenAI 兼容服务
-const apiKey = "ollama";
-const modelName = "qwen3.5";
-
-const res = await fetch(baseURL + "/chat/completions", {
-    method: "POST",
-    headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + apiKey
+  <div class="code-head"><span class="file">chunk.json</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>{
+  "choices": [{
+    "delta": {
+      "content": "南京",                  // 正文增量
+      "reasoning_content": "先查天气…",   // 思考增量（部分模型）
+      "tool_calls": [{                   // 可能要调工具
+        "index": 0,
+        "id": "call_abc",
+        "function": { "name": "getWeather", "arguments": "{\"ci" }
+      }]
     },
-    body: JSON.stringify({
-        model: modelName,
-        messages,
-        stream: true
-    })
-});
-
-const reader = res.body.getReader();
-const decoder = new TextDecoder();
-let buffer = "";
-let content = "";
-
-while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop();                       // 最后一行可能不完整
-
-    for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-
-        const payload = trimmed.slice(5).trim();
-        if (payload === "[DONE]") continue;
-
-        const delta = JSON.parse(payload).choices[0].delta;
-
-        if (delta.reasoning_content) {          // 有的模型会推思考
-            console.log("[思考]", delta.reasoning_content);
-        }
-        if (delta.content) {
-            content += delta.content;
-            process.stdout.write(delta.content);
-        }
-    }
+    "finish_reason": null                // "tool_calls" 或 "stop"
+  }]
 }</pre></div>
 </div>
-  <p style="margin-top:14px">能出字了。但它只处理了“纯文本回复”——模型一旦调用工具，
-  <code>delta.tool_calls</code> 是按 <code>index</code> 分片到达的，<code>arguments</code> 还是半个 JSON，这段代码会直接漏掉。</p>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>字段</th><th>到达方式</th><th>易错点</th></tr></thead>
+  <tbody>
+    <tr><td><code>content</code></td><td>逐字/逐词增量</td><td>是增量不是累计，必须自己 <code>+=</code></td></tr>
+    <tr><td><code>reasoning_content</code></td><td>同上；有的服务叫 <code>reasoning</code></td><td>两种字段名都要认</td></tr>
+    <tr><td><code>tool_calls[].id</code> / <code>name</code></td><td>只在首片给一次</td><td>后续片没有，要按 <code>index</code> 归并</td></tr>
+    <tr><td><code>tool_calls[].function.arguments</code></td><td>字符串分片，可能是半个 JSON</td><td>流结束前不要 <code>JSON.parse</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px"><b>只处理 <code>content</code> 的代码是“能聊天”的代码；处理了 <code>tool_calls</code> 才是“能做事”的代码。</b>两者的差别就在下面这十几行。</p>
 </div>
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">02</span><h2>装包版：同一件事，三行收尾</h2></div>
+  <div class="block-head"><span class="idx">02</span><h2>手写：按 index 归并，收尾再 parse</h2></div>
   <div class="prose">
   <div class="code">
+  <div class="code-head"><span class="file">parse.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const calls = new Map();          // index -&gt; 半成品
+let content = "";
+
+for await (const frame of frames) {
+    if (frame === "[DONE]") break;
+
+    const delta = JSON.parse(frame).choices[0].delta;
+    if (delta.content) content += delta.content;
+
+    for (const part of delta.tool_calls ?? []) {
+        const slot = calls.get(part.index) ?? { index: part.index, id: "", name: "", args: "" };
+        if (part.id) slot.id = part.id;
+        if (part.function?.name) slot.name = part.function.name;
+        slot.args += part.function?.arguments ?? "";
+        calls.set(part.index, slot);
+    }
+}
+
+// 流结束后才拼得完，也才敢 parse
+const tool_calls = [...calls.values()].map(call =&gt; ({
+    ...call,
+    arguments: call.args ? JSON.parse(call.args) : {}
+}));</pre></div>
+</div>
+  <p style="margin-top:14px">三个细节决定稳定性：<b>用 <code>index</code> 而不是 <code>id</code> 做键</b>（首片之外的片没有 id）；<b><code>arguments</code> 只做字符串累加</b>；<b><code>finish_reason === "tool_calls"</code></b> 时才进入工具循环，<code>stop</code> 时直接收尾。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>装包：同一件事，一个 await</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>npm i @auipage/model</pre></div>
+</div>
+  <div class="code" style="margin-top:14px">
   <div class="code-head"><span class="file">model-demo.js</span><button data-copy="">复制</button></div>
   <div class="code-body"><pre>import { Model } from "@auipage/model";
 
@@ -79,59 +88,68 @@ const model = new Model({
 });
 
 const { content, tool_calls } = await model.completions(
-    { messages, stream: true },
-    delta =&gt; process.stdout.write(delta),          // 正文增量
-    think =&gt; console.log("[思考]", think)            // 推理增量
+    {
+        messages,
+        stream: true,
+        tools: [{ description: getWeather.description }],   // 注意包一层
+        signal: controller.signal
+    },
+    delta =&gt; process.stdout.write(delta),     // 正文增量
+    think =&gt; console.log("[思考]", think)      // 思考增量
 );
-</pre></div>
+
+// tool_calls[i] = { index, id, function: { name, arguments } }
+// arguments 已拼成完整字符串，执行前还要 JSON.parse</pre></div>
 </div>
-  <p style="margin-top:14px">安装：</p>
-  <div class="code">
-  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
-  <div class="code-body"><pre>npm install --save @auipage/model</pre></div>
-</div>
+  <p style="margin-top:14px"><code>tools</code> 的每一项必须是「带 <code>description</code> 的对象」，不是裸的 <code>ToolDescription</code>——这是 0.2.0 的约定，和 <code>CreateTool</code> / <code>defineTool</code> 的产出直接对接。</p>
 </div>
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">03</span><h2>它到底替你做了什么</h2></div>
+  <div class="block-head"><span class="idx">04</span><h2>参数、超时与取消</h2></div>
   <div class="prose">
   <div class="table-wrap"><table class="spec">
-  <thead><tr><th>细节</th><th>手写要处理</th><th><code>@auipage/model</code></th></tr></thead>
+  <thead><tr><th>字段</th><th>必填</th><th>说明</th></tr></thead>
   <tbody>
-    <tr><td>请求拼装</td><td>URL 拼接、鉴权头、<code>tools</code> 映射</td><td>构造时给三个字段，其余自动</td></tr>
-    <tr><td>SSE 切分</td><td><code>data:</code> 前缀、空行、跨 chunk 拼接</td><td>内置</td></tr>
-    <tr><td>正文累积</td><td>自己维护 <code>content += delta.content</code></td><td>返回完整 <code>content</code></td></tr>
-    <tr><td>推理过程</td><td><code>reasoning_content</code> / <code>reasoning</code> 两种字段名</td><td><code>thinkback</code> 统一收口</td></tr>
-    <tr><td><code>&lt;think&gt;</code> 标签</td><td>从正文里剥离，处理标签被切断的情况</td><td>自动剥离并冲刷残留</td></tr>
-    <tr><td>工具调用<span class="ver fix">0.2.0 修复</span></td><td>按 <code>index</code> 归并，拼完 <code>arguments</code> 再 <code>parse</code></td><td>返回已拼好的 <code>tool_calls</code></td></tr>
-    <tr><td>非流式</td><td>两种响应结构分别取值</td><td>同一套回调，结束时触发一次</td></tr>
-    <tr><td>失败<span class="ver fix">0.2.0 修复</span></td><td>4xx 也要读出错误体，别让 Promise 挂着</td><td>统一 reject 一个带 <code>HTTP 401</code> 与错误说明的 <code>Error</code></td></tr>
+    <tr><td><code>model</code> / <code>apiKey</code> / <code>baseURL</code></td><td>是</td><td>任何 OpenAI 兼容服务；<code>baseURL</code> 写到 <code>/v1</code></td></tr>
+    <tr><td><code>temperature</code> / <code>topP</code> / <code>maxTokens</code></td><td>否</td><td>显式传入才写进请求体</td></tr>
+    <tr><td><code>timeout</code></td><td>否</td><td>毫秒；到点中止并 reject</td></tr>
   </tbody>
 </table></div>
-  <p style="margin-top:14px">所以调用处只要一个 <code>catch</code>：网络、超时、鉴权失败、非法响应体都从这里出来，不会卡住也不会把进程带崩。</p>
-  <p>中断也有出口<span class="ver new">0.2.0 新增</span>：构造时给 <code>timeout</code> 到点自动中止，或在选项里传 <code>signal</code>，外部 <code>abort()</code> 后本轮 <code>generate</code> 直接 reject —— 配合 <code>AuiPage.stop()</code> / <code>cancel()</code> 就能做“停止生成”。</p>
+  <p style="margin-top:14px">取消有两处入口：构造时的 <code>timeout</code>，或 <code>completions</code> 参数里的 <code>signal</code>。外部 <code>abort()</code> 后本轮直接 reject <code>AbortError</code>；配合 <code>AuiPage.stop()</code> 就是“停止生成”。</p>
+  <p><code>completions</code> 只发一次请求、只解析一次响应，<b>不做工具循环</b>。要“模型自己调工具再回答”，得在它外面套 <code>while</code>，或者直接用 <code>@auipage/agent</code>（下一章）。</p>
 </div>
 </section>
 
 <section class="block">
-  <div class="block-head"><span class="idx">04</span><h2>这个包不是必须的</h2></div>
+  <div class="block-head"><span class="idx">05</span><h2>流式与非流式，一套回调</h2></div>
+  <div class="prose">
+  <p><code>stream</code> 缺省为 false。非流式时响应结构是 <code>choices[0].message</code>，<code>tool_calls</code> 一次给全（<code>arguments</code> 仍是字符串）；流式时是 <code>delta</code> 分片，需要按 <code>index</code> 拼。这个包把两种结构收成同一个返回值，回调在非流式时只触发一次。</p>
+  <ul>
+    <li>4xx / 5xx：统一 reject 一个带状态码与错误说明的 <code>Error</code>，不会让 Promise 挂着。</li>
+    <li>非法 JSON / 空 choices：同样 reject，不会静默返回空字符串。</li>
+    <li><code>content</code> 是累计结果，回调参数才是增量——别把回调参数再拼一遍。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>这个包不是必须的</h2></div>
   <div class="prose">
   <div class="table-wrap"><table class="spec">
   <thead><tr><th>你的情况</th><th>更合适的选择</th></tr></thead>
   <tbody>
-    <tr><td>只接一家模型、功能简单</td><td>官方 SDK（<code>openai</code>、<code>@deepseek/sdk</code>）</td></tr>
-    <tr><td>已经在用 Vercel AI SDK</td><td><code>@ai-sdk/openai</code> + <code>streamText</code></td></tr>
-    <tr><td>只要纯文本、不需要工具</td><td>上一节的手写版就够</td></tr>
-    <tr><td>想完全掌控每个字节</td><td>原生 <code>fetch</code> + 自己解析</td></tr>
+    <tr><td>只接一家模型、只要文本</td><td>官方 SDK，或上一节的手写解析</td></tr>
+    <tr><td>已经在用 Vercel AI SDK</td><td><code>streamText</code> + <code>fullStream</code></td></tr>
+    <tr><td>要工具循环、要跨端</td><td><code>@auipage/model</code> + <code>@auipage/agent</code></td></tr>
+    <tr><td>想完全掌控每个字节</td><td>手写，但把 <code>tool_calls</code> 归并逻辑抄过去</td></tr>
   </tbody>
 </table></div>
-  <p style="margin-top:14px"><b>什么时候它才值得：</b>你既要流式、又要工具调用，还希望零依赖、能随时换兼容服务。
-  如果只需要文本，手写那一版反而更透明。</p>
+  <p style="margin-top:14px">下一章在 <code>completions</code> 外面套上循环：模型要工具就执行，执行完把结果塞回去再问，直到它不再要工具。</p>
 </div>
 </section>
 
 <nav class="pager">
-<a href="{{base}}guide/zero-dep.html"><span class="dir">← 上一页</span><span class="name">一个包都不用</span></a>
+<a href="{{base}}guide/fetch.html"><span class="dir">← 上一页</span><span class="name">读一个流式接口</span></a>
 <a class="next" href="{{base}}guide/tool.html"><span class="dir">下一页 →</span><span class="name">让模型做事</span></a>
   </nav>

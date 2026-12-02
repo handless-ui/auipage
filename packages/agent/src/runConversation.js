@@ -58,8 +58,8 @@ export default async function runConversation(_this, messages, logback, thinkbac
         result.tool_calls.forEach((call, i) => {
             messages.push(toToolMessage(call, toolResults[i]));
         });
-        // #end
     }
 
     throw new Error("工具调用步骤超过 maxSteps 上限：" + _this.maxSteps);
+    // #end
 }

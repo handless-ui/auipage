@@ -1,6 +1,6 @@
 <!--meta {"title": "源码解读 · agent：工具循环与两条回传通道", "desc": "Agent 构造、system 原地注入、runConversation 的 maxSteps 循环、callFuns 的并发与失败转文本、createTool 的后端事件与前端 globalThis 回传。", "section": "read", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>进阶</span><span class="sep">/</span><span>源码解读</span></div>
-<h1><em>Read 04</em>agent：工具循环与两条回传通道</h1>
+<h1><em>Read 39</em>循环与桥接：Agent 的工具一轮</h1>
 <p class="lede"><code>@auipage/agent</code> 251 行，四个文件。它负责“让模型能动手”：一轮模型输出工具调用，执行，把结果塞回去，再来一轮。难点在<b>工具可能跑在浏览器里</b>。</p>
 <div class="badges"><span class="badge">251 行</span><span class="badge">4 个文件</span><span class="badge">maxSteps</span><span class="badge">前端工具</span></div></div>
 
@@ -126,7 +126,12 @@
   模型会读到这四个字母。工具里该 <code>return ""</code> 或 <code>return { ok: true }</code>，不要裸 <code>return</code>。</p>
   <p><b>signal 只到模型请求</b>：<code>_this.signal</code> 传进 <code>completions</code>，但不会传给工具。
   取消一个正在跑的前端工具，只能靠工具自己的超时。</p>
-  <p>下一页开始讲 <code>core</code>：<code>AuiPage</code> 怎么把这里发出的 <code>tool-call</code> 事件接住、变成界面上的工具卡，
+  <p>下一段进入 <code>core</code>：<code>AuiPage</code> 怎么把这里发出的 <code>tool-call</code> 事件接住、变成界面上的工具卡，
   以及 <code>response("tool-result")</code> 怎么回到 <code>globalThis[id]</code>。</p>
   </div>
 </section>
+
+<nav class="pager">
+<a href="{{base}}read/stream.html"><span class="dir">← 上一页</span><span class="name">流式与解析</span></a>
+<a class="next" href="{{base}}read/core.html"><span class="dir">下一页 →</span><span class="name">状态机与测试</span></a>
+  </nav>

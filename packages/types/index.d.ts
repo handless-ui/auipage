@@ -11,7 +11,7 @@
 export type { JsonValue, JsonObject, MaybePromise } from "./basic.js";
 
 /* ---------- 模型配置 ---------- */
-export type { ModelConfig } from "./model.js";
+export type { ModelConfig, ModelSamplingParams } from "./model.js";
 
 /* ---------- 模型对话消息 ---------- */
 export type {

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>源码 · 状态机与测试</title>
+<link rel="icon" href="../assets/img/logo.png">
+<meta name="description" content="AuiPage 的 task 生命周期、pump 的背压、四种收尾与测试矩阵。">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<aside class="rail">
+    <a class="rail-brand" href="../index.html" aria-label="auipage 文档首页">
+      <img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36">
+    </a>
+    <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+  </aside>
+
+<div class="mobiletop">
+    <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
+    <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+<div class="scrim" data-drawer="close" hidden></div>
+  <div class="drawer" id="drawer" aria-hidden="true" hidden>
+    <div class="drawer-rail">
+      <button class="drawer-close" type="button" data-drawer="close" aria-label="关闭导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
+      <a class="rail-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"></a>
+      <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+    </div>
+    <div class="drawer-tree">
+      <div class="drawer-tree-title">文档目录</div>
+      <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="on">40 · 状态机与测试</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>挂载：名字去掉后缀</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>task：一轮发送的全部上下文</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>pump：一拍一拍往前推</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>片段落地：文本拼、工具查表</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>四种收尾，一张真值表</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>测试：把真值表钉住</span></a></div>
+  </aside>
+
+    </div>
+  </div>
+
+<div class="stage">
+<div class="shell">
+<aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="on">40 · 状态机与测试</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>挂载：名字去掉后缀</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>task：一轮发送的全部上下文</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>pump：一拍一拍往前推</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>片段落地：文本拼、工具查表</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>四种收尾，一张真值表</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>测试：把真值表钉住</span></a></div>
+  </aside>
+
+
+<main class="article">
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>源码</span><span class="sep">/</span><span>状态机与测试</span></div>
+<h1><em>Read 40</em>状态机与测试</h1>
+<p class="lede"><a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 是整套框架里唯一有“状态”的地方。它把一次发送拆成 task，把 task 的每个阶段固定下来；读懂 task，就读懂了 <code>core</code>。</p>
+<div class="badges"><span class="badge">AuiPage</span><span class="badge">task</span><span class="badge">四种收尾</span></div></div>
+
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>挂载：名字去掉后缀</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>task：一轮发送的全部上下文</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>pump：一拍一拍往前推</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>片段落地：文本拼、工具查表</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>四种收尾，一张真值表</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>测试：把真值表钉住</span></a></div></nav>
+<section class="block" id="s-01">
+  <div class="block-head"><span class="idx">01</span><h2>挂载：名字去掉后缀</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">AuiPage.js · mount</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>function mount(aui, list, suffix) {
+    const result = {};
+    for (const [key, instance] of Object.entries(list || {})) {
+        instance.aui = aui;
+        const name = instance.name.replace(suffix, "");
+        result[name || key.replace(suffix, "")] = instance;
+    }
+    return result;
+}</pre></div>
+</div>
+  <p style="margin-top:14px">所以 <code>{ ChatTransport: transport }</code> 与 <code>{ transport }</code> 都能挂上：前者靠 key，后者靠实例自带的 <code>name</code>。两个都给时<b>以 <code>name</code> 为准</b>——这就是为什么你可以把同一个适配器换个 key 塞进去，仍然工作。</p>
+  <p>构造函数里还会立刻调一次 <code>ThreadList.list</code>，把结果交给 <code>ThreadListRuntime.init</code>。也就是说，<b>会话列表在 new 完就渲染了</b>，不用等第一次发送。</p>
+</div>
+</section>
+
+<section class="block" id="s-02">
+  <div class="block-head"><span class="idx">02</span><h2>task：一轮发送的全部上下文</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>字段</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td><code>taskId</code></td><td>自增序号，<code>task:start/end</code> 与页面工具控制句柄都用它</td></tr>
+    <tr><td><code>cacheMessages</code></td><td>本轮消息累积（含用户输入），<code>toHistoryMessages</code> 的入参</td></tr>
+    <tr><td><code>displayed</code></td><td>已交给界面的条目；取消时据此告诉页面撤哪些</td></tr>
+    <tr><td><code>tool_calls</code></td><td>本轮工具调用表，按 id 记录状态与结果</td></tr>
+    <tr><td><code>preType</code> / <code>preText</code></td><td>同一类文本的增量累积，用于判断“是否该新开节点”</td></tr>
+    <tr><td><code>busy</code> / <code>nextPending</code></td><td>背压标记：有片段在落、或有 <code>next()</code> 未决</td></tr>
+    <tr><td><code>endSignal</code></td><td>唤醒卡在页面交互里的流程（用户停止 / 取消）</td></tr>
+    <tr><td><code>endRequest</code></td><td>已请求收尾但还没落定的状态，防止重复收尾</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">task 不放在全局，而是 <code>_currentTask</code>。这样“当前任务”只有一个，工具侧传 task 进来也不会打到下一轮——取消时这一点尤其重要。</p>
+</div>
+</section>
+
+<section class="block" id="s-03">
+  <div class="block-head"><span class="idx">03</span><h2>pump：一拍一拍往前推</h2></div>
+  <div class="prose">
+  <p>不是 <code>for await</code>，而是手写 <code>pump</code>。原因是每个片段落地的过程可能是异步的（前端工具要等用户），必须等它落完再取下一个：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">AuiPage.js · 结构示意</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>function pump() {
+    if (task.ended) return;
+    if (task.endRequest) return finishEnd();   // 已请求结束，等当前片段落定
+
+    const step = generator.next();
+    task.nextPending = true;
+
+    Promise.resolve(step).then(res =&gt; {
+        task.nextPending = false;
+        if (res.done) return _finalize("complete", true);
+
+        task.busy = true;
+        _handleChunk(task, res).then(() =&gt; {
+            task.busy = false;
+            if (task.endRequest) return finishEnd();
+            pump();                             // 落完才取下一拍
+        }, error =&gt; _finalize("error", false, error));
+    });
+}</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li><code>busy</code> 表示“有片段正在落地”，<code>nextPending</code> 表示“等生成器给下一个”。两者任一为真时，结束请求只登记不执行。</li>
+    <li>这就是为什么取消不会把工具结果丢掉：它等手上这一拍落完，再统一收尾。</li>
+    <li><code>generator.next()</code> 同步抛错也要接住，否则页面永久停在“执行中”。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block" id="s-04">
+  <div class="block-head"><span class="idx">04</span><h2>片段落地：文本拼、工具查表</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>片段</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr><td><code>text</code> / <code>thinking</code> / <code>loading</code></td><td>同类连续片段累积到 <code>preText</code>，只在换类或首次时新开节点；每次增量交给 <code>append</code> 返回的更新函数</td></tr>
+    <tr><td><code>tool-call</code>（<code>caller: "frontend"</code>）</td><td>登记到 <code>task.tool_calls</code>，调 <code>tools_execute[name]</code>，再调 <code>tools_render[name]</code>，结果经 <code>response("tool-result")</code> 回传</td></tr>
+    <tr><td><code>tool-call</code>（<code>caller: "backend"</code>）</td><td>只渲染卡片，状态由后续同 id 事件更新；不执行</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">前端工具执行时拿到的控制句柄里有 <code>stop()</code> 与 <code>cancel()</code>：<b>stop 是“事情办完了”，结果保留、正常 resolve；cancel 是“不要了”，界面撤销、以“已取消”reject</b>。两者的区别写在类型里，也写在收尾逻辑里。</p>
+  <p>找不到工具时抛 <code>new Error("未注册的工具：" + name)</code>，状态记 error；这比静默跳过好排查得多。</p>
+</div>
+</section>
+
+<section class="block" id="s-05">
+  <div class="block-head"><span class="idx">05</span><h2>四种收尾，一张真值表</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>status</th><th>怎么触发</th><th>落库</th><th>sendMessage</th></tr></thead>
+  <tbody>
+    <tr><td><code>complete</code></td><td>生成器 <code>done</code></td><td>是</td><td>resolve</td></tr>
+    <tr><td><code>stopped</code></td><td><code>stop()</code> / <code>_requestEnd("stopped")</code></td><td>是，组上带 <code>status: "stopped"</code></td><td>resolve</td></tr>
+    <tr><td><code>cancelled</code></td><td><code>cancel()</code></td><td>是，组上带 <code>status: "cancelled"</code>；是否保留由 <code>append</code> 决定</td><td>reject <code>"已取消"</code>，<code>task:end</code> 带 <code>displayed</code></td></tr>
+    <tr><td><code>error</code></td><td>生成器抛错 / 适配器抛错 / 历史写入失败</td><td>否</td><td>reject 原错误</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">落库只发生一次：<code>_finalize</code> 里先 <code>toHistoryMessages</code>，第一轮还要先 <code>ThreadList.new</code> 拿 <code>threadId</code>，再 <code>MessageHistory.append</code>。<b>历史写入失败会把整轮改成 <code>error</code></b>——界面成功、库里没写，是比报错更糟的状态。</p>
+  <p>取消的兜底：<code>busy</code> 迟迟不落定时，<code>stopTimeout</code>（默认 5000ms）强制收尾，避免适配器忽略 <code>signal</code> 时页面永久卡住。</p>
+</div>
+</section>
+
+<section class="block" id="s-06">
+  <div class="block-head"><span class="idx">06</span><h2>测试：把真值表钉住</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>npm run test:unit   # 纯函数：defineTool、toModelMessages、generator
+npm run test:spec   # 状态机：四种收尾、工具回传、切会话</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>测试锁住的行为</th><th>为什么必须有</th></tr></thead>
+  <tbody>
+    <tr><td>complete / stopped resolve，cancelled reject</td><td>调用方靠这个决定“是否提示失败”</td></tr>
+    <tr><td>cancelled 的 <code>displayed</code> 完整</td><td>页面要据此撤销半截内容</td></tr>
+    <tr><td>第一轮先 <code>new</code> 再 <code>append</code></td><td>顺序错了历史直接丢</td></tr>
+    <tr><td>历史写入失败 → error</td><td>防止“假成功”</td></tr>
+    <tr><td>同一 id 的工具事件只更新一张卡</td><td>防止重复卡片</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">源码读完，回到 <a href="../guide/pipeline.html">全链路</a> 对照一遍，会更容易记住每个函数在链上的位置。</p>
+</div>
+</section>
+
+
+
+<nav class="pager one">
+<a href="../read/agent.html"><span class="dir">← 上一页</span><span class="name">循环与桥接</span></a>
+</nav>
+</main>
+<nav class="toc-rail" aria-label="本页目录">
+<div class="toc-rail-head"><span>本页目录</span><em>6 节</em></div>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>挂载：名字去掉后缀</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>task：一轮发送的全部上下文</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>pump：一拍一拍往前推</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>片段落地：文本拼、工具查表</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>四种收尾，一张真值表</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>测试：把真值表钉住</span></a></li></ol>
+<a class="toc-top" href="#main">↑ 回到顶部</a>
+</nav>
+
+</div>
+</div>
+<footer class="foot" id="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <span class="foot-kicker">agent web app framework</span>
+        <div class="foot-word">auipage<span>.</span></div>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <div class="col">
+          <h4>开始与教程</h4>
+          <a href="../index.html">总览</a>
+          <a href="../guide/start.html">跑起示例</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
+        </div>
+        <div class="col">
+          <h4>参考</h4>
+          <a href="../packages/fetch.html">@auipage/fetch</a>
+          <a href="../packages/model.html">@auipage/model</a>
+          <a href="../packages/agent.html">@auipage/agent</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
+          <a href="../read/index.html">源码解读（进阶）</a>
+        </div>
+        <div class="col">
+          <h4>生态</h4>
+          <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+        </div>
+      </nav>
+      <div class="foot-meta">
+        <span>MIT License</span>
+        <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
+        <span class="foot-ver">v0.2.1</span>
+      </div>
+    </div>
+  </footer>
+
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
+
+</body>
+</html>

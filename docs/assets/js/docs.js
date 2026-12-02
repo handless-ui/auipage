@@ -218,12 +218,20 @@
     setTimeout(scan, 400);
     scan();
 
+    function jumpToHash() {
+        var hash = location.hash ? location.hash.slice(1) : "";
+        if (!hash) return;
+        var el = document.getElementById(decodeURIComponent(hash));
+        if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
+    window.addEventListener("load", function () { setTimeout(jumpToHash, 420); });
+
     document.addEventListener("click", function (e) {
-        var a = e.target.closest ? e.target.closest("[data-toc]") : null;
+        var a = e.target.closest ? e.target.closest("[data-toc], a[href^='#']") : null;
         if (!a) return;
 
-        var id = a.getAttribute("data-toc");
-        var el = document.getElementById(id);
+        var id = a.getAttribute("data-toc") || (a.getAttribute("href") || "").replace(/^#/, "");
+        var el = id && document.getElementById(id);
         if (!el) return;
 
         e.preventDefault();

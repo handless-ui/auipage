@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>读一个流式接口 · auipage 文档</title>
+<link rel="icon" href="../assets/img/logo.png">
+<meta name="description" content="用 @auipage/fetch 在浏览器和 Node 读同一条 SSE：四个事件、解析边界、取消与超时。">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<aside class="rail">
+    <a class="rail-brand" href="../index.html" aria-label="auipage 文档首页">
+      <img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36">
+    </a>
+    <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+  </aside>
+
+<div class="mobiletop">
+    <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
+    <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
+      <i></i><i></i><i></i>
+    </button>
+  </div>
+<div class="scrim" data-drawer="close" hidden></div>
+  <div class="drawer" id="drawer" aria-hidden="true" hidden>
+    <div class="drawer-rail">
+      <button class="drawer-close" type="button" data-drawer="close" aria-label="关闭导航"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button>
+      <a class="rail-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"></a>
+      <nav class="rail-nav" aria-label="主导航">
+      <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
+      <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
+      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
+    </nav>
+    </div>
+    <div class="drawer-tree">
+      <div class="drawer-tree-title">文档目录</div>
+      <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="on">05 · 读一个流式接口</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>先看服务端吐的是什么</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>装一个包，浏览器和 Node 同一段代码</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>四个事件，一个终态</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>解析边界：三件它不管、你要管的事</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>超时、取消与非 2xx</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>什么时候不该用它</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>下一步：把帧变成模型消息</span></a></div><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+    </div>
+  </div>
+
+<div class="stage">
+<div class="shell">
+<aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
+    <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="on">05 · 读一个流式接口</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>先看服务端吐的是什么</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>装一个包，浏览器和 Node 同一段代码</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>四个事件，一个终态</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>解析边界：三件它不管、你要管的事</span></a><a href="#s-05" data-toc="s-05"><i>05</i><span>超时、取消与非 2xx</span></a><a href="#s-06" data-toc="s-06"><i>06</i><span>什么时候不该用它</span></a><a href="#s-07" data-toc="s-07"><i>07</i><span>下一步：把帧变成模型消息</span></a></div><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="">10 · 换界面</a><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
+  </aside>
+
+
+<main class="article">
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>流式读取</span></div>
+<h1><em>Guide 05</em>读一个流式接口</h1>
+<p class="lede">模型回复不是一次性返回的。这一章先不谈智能体，只把“怎么稳定地读完一条 SSE”写对——后面所有框架页都建立在这段代码上。</p>
+<div class="badges"><span class="badge hi">SSE</span><span class="badge">跨端</span><span class="badge">@auipage/fetch</span></div></div>
+
+<nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>先看服务端吐的是什么</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>装一个包，浏览器和 Node 同一段代码</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>四个事件，一个终态</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>解析边界：三件它不管、你要管的事</span></a><a class="chip" href="#s-05" data-toc="s-05"><i>05</i><span>超时、取消与非 2xx</span></a><a class="chip" href="#s-06" data-toc="s-06"><i>06</i><span>什么时候不该用它</span></a><a class="chip" href="#s-07" data-toc="s-07"><i>07</i><span>下一步：把帧变成模型消息</span></a></div></nav>
+<section class="block" id="s-01">
+  <div class="block-head"><span class="idx">01</span><h2>先看服务端吐的是什么</h2></div>
+  <div class="prose">
+  <p>一个合规的流式接口，响应头是 <code>Content-Type: text/event-stream</code>，body 是一帧一帧的文本：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">response.body</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>data: {"type":"text","text":"南京"}
+
+data: {"type":"text","text":"今天"}
+
+data: {"type":"text","text":"晴，25°C"}
+
+data: [DONE]
+</pre></div>
+</div>
+  <div class="table-wrap" style="margin-top:14px"><table class="spec">
+  <thead><tr><th>特征</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td>帧以空行分隔</td><td>两个 <code>\n\n</code> 之间是一帧；一帧可能被网络切成多个 chunk</td></tr>
+    <tr><td>只认 <code>data:</code> 行</td><td><code>event:</code>、<code>id:</code>、注释行都不进业务</td></tr>
+    <tr><td><code>[DONE]</code></td><td>OpenAI 兼容约定，不是 JSON，解析前要先判断</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">手写读取最常见的错，是把“一次 <code>read()</code>”当成“一帧”。网络层不保证边界，必须自己缓冲。</p>
+</div>
+</section>
+
+<section class="block" id="s-02">
+  <div class="block-head"><span class="idx">02</span><h2>装一个包，浏览器和 Node 同一段代码</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>npm i @auipage/fetch</pre></div>
+</div>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">read.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { fetch } from "@auipage/fetch";
+
+const res = await fetch({
+    url: "/api/chat",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: { message: "你好" },          // 对象自动 JSON.stringify
+    timeout: 30000
+});
+
+res.on("http-error", ({ status }) =&gt; console.warn("HTTP", status));
+res.on("data", frame =&gt; {
+    if (frame === "[DONE]") return;
+    const part = JSON.parse(frame);
+    console.log(part.type, part.text);
+});
+res.on("error", err =&gt; console.error("流中断", err));
+res.on("end", () =&gt; console.log("读完"));</pre></div>
+</div>
+  <p style="margin-top:14px">它做的事只有两件：Node 下换用 <code>http</code>/<code>https</code> 读流，浏览器下用原生 <code>fetch</code> + <code>ReadableStream</code>；识别到 <code>text/event-stream</code> 时按空行切帧。<b>不会自动 <code>JSON.parse</code></b>。</p>
+</div>
+</section>
+
+<section class="block" id="s-03">
+  <div class="block-head"><span class="idx">03</span><h2>四个事件，一个终态</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>事件</th><th>何时触发</th><th>参数</th></tr></thead>
+  <tbody>
+    <tr><td><code>data</code></td><td>SSE 下一帧完整到达；非 SSE 时是原始 chunk</td><td>帧内容字符串</td></tr>
+    <tr><td><code>end</code></td><td>body 读完，只触发一次</td><td>无</td></tr>
+    <tr><td><code>error</code></td><td>网络、读取、超时、取消</td><td><code>Error</code></td></tr>
+    <tr><td><code>http-error</code></td><td>状态码 ≥ 400，先于错误体播放</td><td><code>{ status, headers }</code></td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">宽限一条：<b>监听晚于 <code>error</code> 也能补收到</b>，终态会缓存一次。所以“先发起、后注册回调”不会静默丢错误。</p>
+  <p>但 <code>data</code> 不缓存。发起之前就要把回调挂好，否则早期帧会丢。</p>
+</div>
+</section>
+
+<section class="block" id="s-04">
+  <div class="block-head"><span class="idx">04</span><h2>解析边界：三件它不管、你要管的事</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>情况</th><th>包的行为</th><th>你要做的</th></tr></thead>
+  <tbody>
+    <tr><td>一帧多个 <code>data:</code> 行</td><td>按行拼成一段，用 <code>\n</code> 连接</td><td>业务若要求保留换行，自己决定是否再拆</td></tr>
+    <tr><td>注释 / 心跳行（<code>: ping</code>）</td><td>不会作为帧投递</td><td>无</td></tr>
+    <tr><td>跨 chunk 的半帧</td><td>缓冲到完整空行再投递</td><td>无</td></tr>
+    <tr><td>非 SSE 的 JSON 流（NDJSON）</td><td>按原始 chunk 给，可能半行</td><td>自己按行缓冲</td></tr>
+    <tr><td><code>event:</code> 类型（如 Coze）</td><td>丢掉了，只给 <code>data</code></td><td>服务端解析，或自己读原始流</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">最后一行很重要：<b>Coze 的事件类型在 <code>event:</code> 行</b>，通用解析拿不到。所以第 22 页的 Coze 方案是在服务端解析，而不是把这个包直接丢给页面。</p>
+</div>
+</section>
+
+<section class="block" id="s-05">
+  <div class="block-head"><span class="idx">05</span><h2>超时、取消与非 2xx</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">cancel.js</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>const controller = new AbortController();
+
+const res = await fetch({
+    url: "/api/chat",
+    method: "POST",
+    body: { message: "写一篇长文" },
+    timeout: 60000,               // 到点自动中止，触发 error
+    signal: controller.signal     // 外部取消
+});
+
+// 也可以直接：
+// res.cancel();
+
+res.on("error", err =&gt; {
+    if (err.name === "AbortError") console.log("用户取消");
+});</pre></div>
+</div>
+  <ul style="margin-top:14px">
+    <li><b>非 2xx 不进 catch</b>：<code>fetch()</code> 仍 resolve，错误体照常通过 <code>data</code>/<code>end</code> 给你，同时先发 <code>http-error</code>。这样网关 502 的 HTML 错误页也能打印出来。</li>
+    <li><b>取消是正常终态</b>：<code>AbortError</code> 要单独识别，不要当成故障上报。</li>
+    <li><b>服务端要配合</b>：客户端取消后，服务端应停止生成并释放连接（见第 13 页“结束 / 错误 / 取消”）。</li>
+  </ul>
+</div>
+</section>
+
+<section class="block" id="s-06">
+  <div class="block-head"><span class="idx">06</span><h2>什么时候不该用它</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec">
+  <thead><tr><th>场景</th><th>更合适</th></tr></thead>
+  <tbody>
+    <tr><td>只在浏览器，且只读一条简单流</td><td>原生 <code>fetch</code> + <code>getReader()</code>，少一个依赖</td></tr>
+    <tr><td>用官方模型 SDK</td><td>SDK 自带流式读取，别叠加两层</td></tr>
+    <tr><td>需要 <code>event:</code> 类型 / 自定义帧格式</td><td>自己读原始流，或服务端先归一化</td></tr>
+    <tr><td>一次性请求</td><td>原生 <code>fetch</code> 足够</td></tr>
+  </tbody>
+</table></div>
+  <p style="margin-top:14px">它真正省事的地方是“同一段读取代码既要跑浏览器、又要跑 Node”。单端项目，原生方案更透明。</p>
+</div>
+</section>
+
+<section class="block" id="s-07">
+  <div class="block-head"><span class="idx">07</span><h2>下一步：把帧变成模型消息</h2></div>
+  <div class="prose">
+  <p>现在你拿到的是字符串帧。下一章把 <code>choices[0].delta</code> 拼成完整回复，并处理按 <code>index</code> 分片到达的 <code>tool_calls</code>——那是手写版最容易漏的一段。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">terminal</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre># 完整 API 见
+# /packages/fetch.html</pre></div>
+</div>
+</div>
+</section>
+
+
+
+<nav class="pager">
+<a href="../guide/pipeline.html"><span class="dir">← 上一页</span><span class="name">一条消息的全链路</span></a>
+<a class="next" href="../guide/model.html"><span class="dir">下一页 →</span><span class="name">接真实模型</span></a>
+</nav>
+</main>
+<nav class="toc-rail" aria-label="本页目录">
+<div class="toc-rail-head"><span>本页目录</span><em>7 节</em></div>
+<ol><li><a class="toc-item" href="#s-01" data-toc="s-01"><i>01</i><span>先看服务端吐的是什么</span></a></li><li><a class="toc-item" href="#s-02" data-toc="s-02"><i>02</i><span>装一个包，浏览器和 Node 同一段代码</span></a></li><li><a class="toc-item" href="#s-03" data-toc="s-03"><i>03</i><span>四个事件，一个终态</span></a></li><li><a class="toc-item" href="#s-04" data-toc="s-04"><i>04</i><span>解析边界：三件它不管、你要管的事</span></a></li><li><a class="toc-item" href="#s-05" data-toc="s-05"><i>05</i><span>超时、取消与非 2xx</span></a></li><li><a class="toc-item" href="#s-06" data-toc="s-06"><i>06</i><span>什么时候不该用它</span></a></li><li><a class="toc-item" href="#s-07" data-toc="s-07"><i>07</i><span>下一步：把帧变成模型消息</span></a></li></ol>
+<a class="toc-top" href="#main">↑ 回到顶部</a>
+</nav>
+
+</div>
+</div>
+<footer class="foot" id="site-foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <span class="foot-kicker">agent web app framework</span>
+        <div class="foot-word">auipage<span>.</span></div>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
+      </div>
+      <nav class="foot-links" aria-label="页脚导航">
+        <div class="col">
+          <h4>开始与教程</h4>
+          <a href="../index.html">总览</a>
+          <a href="../guide/start.html">跑起示例</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
+        </div>
+        <div class="col">
+          <h4>参考</h4>
+          <a href="../packages/fetch.html">@auipage/fetch</a>
+          <a href="../packages/model.html">@auipage/model</a>
+          <a href="../packages/agent.html">@auipage/agent</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
+          <a href="../read/index.html">源码解读（进阶）</a>
+        </div>
+        <div class="col">
+          <h4>生态</h4>
+          <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+        </div>
+      </nav>
+      <div class="foot-meta">
+        <span>MIT License</span>
+        <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
+        <span class="foot-ver">v0.2.1</span>
+      </div>
+    </div>
+  </footer>
+
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
+
+</body>
+</html>

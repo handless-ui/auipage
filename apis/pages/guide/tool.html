@@ -1,7 +1,7 @@
 <!--meta {"title": "让模型做事 · auipage 文档", "desc": "从零实现一次工具调用循环，再把工具搬到浏览器执行，对比 @auipage/agent 的 CreateTool 桥接。", "section": "guide", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>让模型做事</span></div>
-<h1><em>Guide 05</em>让模型做事</h1>
-<p class="lede">问一句“南京今天天气怎么样”，模型自己决定调哪个工具、传什么参数。这章先手写这个循环，再看 <code>@auipage/agent</code> 省掉了什么。</p>
+<h1><em>Guide 07</em>让模型做事</h1>
+<p class="lede">问一句“南京今天天气怎么样”，模型自己决定调哪个工具、传什么参数。这一章先手写这个循环，再看 <code>@auipage/agent</code> 省掉了什么。</p>
 <div class="badges"><span class="badge hi">tool_calls</span><span class="badge">多轮循环</span><span class="badge">前后端桥接</span></div></div>
 
 <section class="block">
@@ -44,7 +44,7 @@
 async function chat(messages) {
     while (true) {
         const { content, tool_calls } = await model.completions(
-            { messages, tools: [getWeather], stream: true },
+            { messages, tools: [{ description: getWeather.description }], stream: true },
             delta =&gt; process.stdout.write(delta)
         );
 
@@ -57,12 +57,13 @@ async function chat(messages) {
         // 2. 逐个执行，再把结果作为 tool 消息回灌
         for (const call of tool_calls) {
             const fn = registry[call.function.name];
-            const args = JSON.parse(call.function.arguments);
+            const args = JSON.parse(call.function.arguments || "{}");
             const result = await fn.execute(args);
 
             messages.push({
                 role: "tool",
                 tool_call_id: call.id,
+                tool_name: call.function.name,
                 content: String(result)
             });
         }
@@ -71,8 +72,9 @@ async function chat(messages) {
     }
 }</pre></div>
 </div>
-  <p style="margin-top:14px">这段代码已经能跑，但要自己保证：模型名和工具名对得上、<code>arguments</code> 解析失败要兜底、
-  工具抛错要变成 <code>tool</code> 消息而不是整轮崩掉、循环要有上限。</p>
+  <p style="margin-top:14px">这段代码已经能跑，但要自己保证：工具名和注册表对得上、工具抛错要变成
+  <code>tool</code> 消息而不是整轮崩掉、循环要有上限。还有一条：<code>assistant</code> 那条消息必须带
+  <code>tool_calls</code>，否则下一轮模型不知道这些 <code>tool</code> 消息对应哪次调用。</p>
 </div>
 </section>
 

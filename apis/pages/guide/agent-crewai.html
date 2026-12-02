@@ -1,0 +1,217 @@
+<!--meta {"title": "CrewAI 接入 · auipage 文档", "desc": "CrewAI 两套流：Crew chunk streaming 与 Flow frame streaming；Python FastAPI SSE 适配、@tool 定义、前端工具挂起与验收。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>CrewAI</span></div>
+<h1><em>Guide · 对接</em>CrewAI</h1>
+<p class="lede">CrewAI 是 Python 系，页面侧不装任何包也能接：服务端把 chunk 或 frame 翻译成四类片段，用 SSE 发出来即可。</p>
+<div class="badges"><span class="badge hi">Python</span><span class="badge">chunk / frame</span><span class="badge">核对 2026-12</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>两套流，别混</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>流式面</th><th>谁产生</th><th>产物</th><th>适合</th></tr></thead>
+  <tbody>
+    <tr><td><b>Crew chunk</b></td><td><code>Crew(stream=True)</code> 的 <code>kickoff()</code> / <code>akickoff()</code></td><td>带 <code>content</code> / <code>type</code> / <code>event</code> 的 chunk</td><td>已有 Crew，快速接</td></tr>
+    <tr><td><b>Frame</b></td><td><code>Flow(stream=True)</code> 或 <code>flow.stream_events()</code></td><td><code>StreamFrame</code>：<code>channel</code> / <code>type</code> / <code>seq</code> / <code>event</code></td><td>新建集成、要统一事件</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">CrewAI 官方建议新集成用 frame streaming：它有稳定的信封，能区分 LLM、工具、生命周期、自定义事件。Crew chunk 更像“文本 + 少量工具通知”。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>Crew chunk 映射</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>chunk</th><th>字段</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td>正文</td><td><code>chunk.content</code></td><td><code>text</code></td></tr>
+    <tr><td><code>tool_usage_started</code></td><td><code>chunk.event["tool_name"]</code></td><td><code>tool-call · pending · backend</code></td></tr>
+    <tr><td><code>tool_usage_finished</code></td><td><code>chunk.event["tool_name"]</code> / 输出</td><td><code>tool-call · success</code></td></tr>
+    <tr><td><code>tool_usage_error</code></td><td><code>chunk.event</code> 里的错误</td><td><code>tool-call · error</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">Crew chunk 没有稳定的工具调用 id。页面卡片要按 id 更新，所以适配器得自己生成：<code>tool_name + "_" + seq</code>，并在 started/finished 之间保持同一个值。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>FastAPI：把 chunk 发成 SSE</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">server.py</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import json
+from fastapi import FastAPI, Request
+from fastapi.responses import StreamingResponse
+from crewai import Agent, Crew, Task
+
+app = FastAPI()
+
+def sse(payload: dict) -&gt; str:
+    return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+
+@app.post("/chat")
+async def chat(request: Request):
+    body = await request.json()
+    messages = body.get("messages", [])
+
+    async def generate():
+        yield sse({"type": "loading", "text": "思考中"})
+
+        agent = Agent(
+            role="文档助手",
+            goal="回答用户问题",
+            backstory="熟悉项目文档",
+            tools=[read_file],
+            verbose=False
+        )
+        task = Task(
+            description=messages[-1]["content"],
+            expected_output="中文回答",
+            agent=agent
+        )
+        crew = Crew(agents=[agent], tasks=[task], stream=True)
+
+        seq = 0
+        current_id = None
+        stream = await crew.akickoff()
+
+        async for chunk in stream:
+            if chunk.content:
+                yield sse({"type": "text", "text": chunk.content})
+
+            event = getattr(chunk, "event", None) or {}
+            if chunk.type == "tool_usage_started":
+                seq += 1
+                current_id = event.get("tool_name", "tool") + "_" + str(seq)
+                yield sse({
+                    "type": "tool-call", "status": "pending",
+                    "id": current_id,
+                    "name": event.get("tool_name", "tool"),
+                    "caller": "backend",
+                    "args": event.get("tool_args", {})
+                })
+
+            elif chunk.type in ("tool_usage_finished", "tool_usage_error"):
+                yield sse({
+                    "type": "tool-call",
+                    "status": "success" if chunk.type == "tool_usage_finished" else "error",
+                    "id": current_id or "tool_unknown",
+                    "name": event.get("tool_name", "tool"),
+                    "caller": "backend",
+                    "args": event.get("tool_args", {}),
+                    "result": event.get("output") or event.get("error")
+                })
+
+    return StreamingResponse(generate(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    })</pre></div>
+</div>
+  <p style="margin-top:14px">注意两点：第一，<code>akickoff()</code> 返回的是异步流，必须 <code>async for</code> 消费完才能读 <code>stream.result</code>；第二，SSE 要逐条 <code>yield</code>，不要在生成器里先收集再统一返回，否则页面会一次性收到全部。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>Frame：更稳的新接法</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>frame.channel</th><th>frame.type</th><th>映射</th></tr></thead>
+  <tbody>
+    <tr><td><code>llm</code></td><td><code>llm_stream_chunk</code></td><td><code>text</code>（<code>frame.content</code>）</td></tr>
+    <tr><td><code>tools</code></td><td><code>tool_usage_started</code></td><td><code>pending</code>（<code>frame.event["tool_name"]</code>）</td></tr>
+    <tr><td><code>tools</code></td><td><code>tool_usage_finished</code> / <code>error</code></td><td><code>success</code> / <code>error</code></td></tr>
+    <tr><td><code>lifecycle</code></td><td>开始 / 结束</td><td><code>loading</code> / <code>ms.end()</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">Frame 自带 <code>namespace</code>，多 Crew / 多 Flow 混跑时能用它区分来源；但由于协议没有 namespace 字段，最终仍要收敛成一条工具链，或把 namespace 放进 <code>args</code> 里供页面展示。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>工具与前端工具</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">tools.py</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>from crewai.tools import tool
+
+@tool("read_file")
+def read_file(path: str) -&gt; str:
+    """读取项目内文本文件。"""
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()</pre></div>
+</div>
+  <p style="margin-top:14px">CrewAI 的工具在 Python 进程里执行，所以默认 <code>caller: "backend"</code>。前端工具没有原生支持：可以让工具阻塞等待一个 HTTP 回传（<code>asyncio.Future</code> + <code>/tool-result</code>），或直接改成“先返回 pending，后续由另一个任务继续”——前者更接近 <code>CreateTool</code> 的语义。</p>
+  <div class="note" style="margin-top:14px"><b>别用线程阻塞整个事件循环</b>：在 async 生成器里等 <code>threading.Event</code> 会把所有请求卡住。用 <code>asyncio.Future</code>，并在 <code>/tool-result</code> 里 <code>set_result</code>。</div>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">bridge.py · 前端工具</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import asyncio, time
+from fastapi import HTTPException
+
+class ToolBridge:
+    def __init__(self, emit):
+        self.emit = emit
+        self.pending = {}
+        self.seq = 0
+
+    async def execute(self, name, args, timeout=120):
+        self.seq += 1
+        call_id = f"{name}_{int(time.time() * 1000)}_{self.seq}"
+        loop = asyncio.get_running_loop()
+        future = loop.create_future()
+        self.pending[call_id] = future
+
+        self.emit({"type": "tool-call", "status": "pending",
+                   "id": call_id, "name": name, "caller": "frontend", "args": args})
+        try:
+            result = await asyncio.wait_for(future, timeout)
+            self.emit({"type": "tool-call", "status": "success",
+                       "id": call_id, "name": name, "caller": "frontend",
+                       "args": args, "result": result})
+            return result
+        except Exception as error:
+            self.emit({"type": "tool-call", "status": "error",
+                       "id": call_id, "name": name, "caller": "frontend",
+                       "args": args, "result": str(error)})
+            raise
+
+@app.post("/api/chat/tool-result")
+async def tool_result(payload: dict):
+    future = bridge.pending.pop(payload.get("id"), None)
+    if future is None or future.done():
+        raise HTTPException(status_code=409, detail="unknown id")
+    if payload.get("status") == "error":
+        future.set_exception(RuntimeError(payload.get("result")))
+    else:
+        future.set_result(payload.get("result"))
+    return {"ok": True}</pre></div>
+</div>
+  <p style="margin-top:14px">再把它塞进 CrewAI 的工具：如果当前版本的 <code>@tool</code> 会 await 异步函数，直接写 <code>async def</code>；如果只支持同步，用线程安全队列把结果交回事件循环，不要 <code>asyncio.run</code>。CrewAI 自己的流如果也映射了工具事件，适配器要按工具名跳过 <code>show_plan</code>。完整实现见 <a href="{{base}}guide/create-tool.html#case-code">第 28 页 · 完整实现</a>。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">tools.py · show_plan</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>from crewai.tools import tool
+
+@tool("show_plan")
+async def show_plan(content: str) -&gt; str:
+    """在页面上展示计划，等待用户确认。"""
+    return await bridge.execute("show_plan", {"content": content})</pre></div>
+</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>坑与验收</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>重复文本</b>：<code>chunk.content</code> 已是增量，<code>stream.result</code> 是全文，不要再发一遍。</li>
+    <li><b>工具 id 不稳定</b>：Crew chunk 不保证 id，自己按“工具名 + 序号”生成，并在 finished 复用。</li>
+    <li><b>同步与异步</b>：<code>kickoff()</code> 是同步流，<code>akickoff()</code> 是异步流；FastAPI 里用后者。</li>
+    <li><b>消费完再读结果</b>：提前访问 <code>stream.result</code> 会抛 <code>RuntimeError</code>。</li>
+  </ul>
+  <p>验收：一次纯文本、一次工具成功、一次工具失败；页面都只收到四类片段，且工具卡片 id 前后一致。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-openai.html"><span class="dir">← 上一页</span><span class="name">OpenAI Agents</span></a>
+<a class="next" href="{{base}}guide/agent-coze.html"><span class="dir">下一页 →</span><span class="name">Coze</span></a>
+  </nav>

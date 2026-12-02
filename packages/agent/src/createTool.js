@@ -49,8 +49,8 @@ CreateTool.prototype.create = function ({ description, execute }, options) {
                 if (status === "error") throw result;
 
                 return result;
-            // #end
             }
+            // #end
 
             // 前端工具调用
             let settle = null;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs 重新生成。 -->
+<!-- 本文件由 apis 生成，请勿直接编辑；改 apis 里的页面、模板或 site.json 后运行 npm run docs:build 重新生成。 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -7,7 +7,7 @@
 <title>换界面 · auipage 文档</title>
 <link rel="icon" href="../assets/img/logo.png">
 <meta name="description" content="同一套 AuiPage 逻辑，换成原生 DOM、React 或 Vue 渲染；运行时只负责把状态画出来。">
-<link rel="stylesheet" href="../assets/css/docs.css?v=e42135bf">
+<link rel="stylesheet" href="../assets/css/docs.css?v=91b32a56">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -18,13 +18,14 @@
     <nav class="rail-nav" aria-label="主导航">
       <a href="../index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><em>总览</em></a>
       <a href="../guide/start.html" class="on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v3M13 3v3M5 6h10v3a5 5 0 0 1-10 0z"/><path d="M10 14v3"/></svg><em>教程</em></a>
-      <a href="../packages/fetch.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
+      <a href="../packages/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v8L10 17.5 3 14V6z"/><path d="M3 6l7 3.5L17 6M10 9.5v8"/></svg><em>参考</em></a>
       <a href="../read/index.html" class=""><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6.8 4.8 10 8 13.2M12 6.8 15.2 10 12 13.2"/></svg><em>进阶</em></a>
     </nav>
   </aside>
 
 <div class="mobiletop">
     <a class="m-brand" href="../index.html"><img class="rail-mark" src="../assets/img/logo.png" alt="auipage" width="36" height="36"><span class="m-name">auipage</span></a>
+    <button class="m-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索</span></button>
     <button class="m-burger" type="button" data-drawer="open" aria-controls="drawer" aria-expanded="false" aria-label="打开导航">
       <i></i><i></i><i></i>
     </button>
@@ -44,9 +45,13 @@
     <div class="drawer-tree">
       <div class="drawer-tree-title">文档目录</div>
       <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
-    <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="on">07 · 换界面</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>会动与不会动</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>原生 DOM 的两个约定</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>React / Vue：直接用现成实现</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>什么时候别换</span></a></div>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="on">10 · 换界面</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>会动与不会动</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>原生 DOM 的两个约定</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>React / Vue：直接用现成实现</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>什么时候别换</span></a></div><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
   </aside>
 
     </div>
@@ -55,16 +60,20 @@
 <div class="stage">
 <div class="shell">
 <aside class="tree">
+    <button class="tree-search" type="button" data-search-open aria-label="搜索文档"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg><span>搜索文档</span><kbd>⌘ K</kbd></button>
     <div class="group">开始</div><a href="../index.html" class="">01 · 总览</a><a href="../guide/start.html" class="">02 · 跑起示例</a>
-    <div class="group">教程 · 从零到智能体</div><a href="../guide/zero-dep.html" class="">03 · 一个包都不用</a><a href="../guide/model.html" class="">04 · 接真实模型</a><a href="../guide/tool.html" class="">05 · 让模型做事</a><a href="../guide/core.html" class="">06 · 装框架</a><a href="../guide/ui.html" class="on">07 · 换界面</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>会动与不会动</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>原生 DOM 的两个约定</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>React / Vue：直接用现成实现</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>什么时候别换</span></a></div>
-    <div class="group">参考 · API</div><a href="../packages/fetch.html" class="">08 · @auipage/fetch</a><a href="../packages/model.html" class="">09 · @auipage/model</a><a href="../packages/agent.html" class="">10 · @auipage/agent</a><a href="../packages/core.html" class="">11 · @auipage/core</a><a href="../packages/core-auipage.html" class="">12 · AuiPage</a><a href="../packages/core-ports.html" class="">13 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">14 · defineTool 与 generator</a><div class="group">进阶 · 源码解读</div><a href="../read/index.html" class="">15 · 导读</a><a href="../read/fetch.html" class="">16 · fetch：双通道</a><a href="../read/model.html" class="">17 · model：流式解析</a><a href="../read/agent.html" class="">18 · agent：工具循环</a><a href="../read/core-auipage-1.html" class="">19 · AuiPage 上：挂载与事件</a><a href="../read/core-auipage-2.html" class="">20 · AuiPage 中：一轮对话</a><a href="../read/core-auipage-3.html" class="">21 · AuiPage 下：工具与收尾</a><a href="../read/core-ports.html" class="">22 · 端口：Adapter 与 Runtime</a><a href="../read/core-utils.html" class="">23 · 纯函数：defineTool 与 generator</a><a href="../read/advanced.html" class="">24 · 进阶：时序与测试矩阵</a>
+    <div class="group">教程 · 从零到智能体</div><a href="../guide/install.html" class="">03 · 安装与工程结构</a><a href="../guide/pipeline.html" class="">04 · 一条消息的全链路</a><a href="../guide/fetch.html" class="">05 · 读一个流式接口</a><a href="../guide/model.html" class="">06 · 接真实模型</a><a href="../guide/tool.html" class="">07 · 让模型做事</a><a href="../guide/core.html" class="">08 · 装框架</a><a href="../guide/ports.html" class="">09 · 两条接缝</a><a href="../guide/ui.html" class="on">10 · 换界面</a><div class="sub"><a href="#s-01" data-toc="s-01"><i>01</i><span>会动与不会动</span></a><a href="#s-02" data-toc="s-02"><i>02</i><span>原生 DOM 的两个约定</span></a><a href="#s-03" data-toc="s-03"><i>03</i><span>React / Vue：直接用现成实现</span></a><a href="#s-04" data-toc="s-04"><i>04</i><span>什么时候别换</span></a></div><a href="../guide/compose.html" class="">11 · 选包与组合</a>
+    <div class="group">对接智能体</div><a href="../guide/agent-matrix.html" class="">12 · 智能体矩阵</a><a href="../guide/protocol.html" class="">13 · 事件协议</a><a href="../guide/agent-custom.html" class="">14 · 自研循环</a><a href="../guide/agent-auipage.html" class="">15 · @auipage/agent</a><a href="../guide/agent-mastra.html" class="">16 · Mastra</a><a href="../guide/agent-langchain.html" class="">17 · LangChain 家族</a><a href="../guide/agent-pi.html" class="">18 · Pi</a><a href="../guide/agent-ai-sdk.html" class="">19 · AI SDK</a><a href="../guide/agent-openai.html" class="">20 · OpenAI Agents</a><a href="../guide/agent-crewai.html" class="">21 · CrewAI</a><a href="../guide/agent-coze.html" class="">22 · Coze</a><a href="../guide/agent-platform.html" class="">23 · 其他平台</a><a href="../guide/agent-any-language.html" class="">24 · 多语言服务端</a><a href="../guide/agent-frontend.html" class="">25 · 前端内置</a>
+    <div class="group">工具</div><a href="../guide/tools-backend.html" class="">26 · 后端执行</a><a href="../guide/tools-frontend.html" class="">27 · 前端执行</a><a href="../guide/create-tool.html" class="">28 · CreateTool</a><a href="../guide/tools-bridge.html" class="">29 · 桥接与唤醒</a>
+    <div class="group">参考 · API</div><a href="../packages/index.html" class="">29 · API 索引</a><a href="../packages/fetch.html" class="">30 · @auipage/fetch</a><a href="../packages/model.html" class="">31 · @auipage/model</a><a href="../packages/agent.html" class="">32 · @auipage/agent</a><a href="../packages/core-auipage.html" class="">33 · AuiPage</a><a href="../packages/core-ports.html" class="">34 · Adapter 与 Runtime</a><a href="../packages/core-utils.html" class="">35 · 工具与消息转换</a><a href="../packages/types.html" class="">36 · 类型契约</a>
+    <div class="group">源码</div><a href="../read/index.html" class="">37 · 导读</a><a href="../read/stream.html" class="">38 · 流式与解析</a><a href="../read/agent.html" class="">39 · 循环与桥接</a><a href="../read/core.html" class="">40 · 状态机与测试</a>
   </aside>
 
 
 <main class="article">
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="../index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>换界面</span></div>
-<h1><em>Guide 07</em>换界面</h1>
-<p class="lede">流程只有一份，界面可以有很多种。这一章把上一章的 DOM 运行时换掉，看看哪些代码会动、哪些不会。</p>
+<h1><em>Guide 10</em>换界面</h1>
+<p class="lede">流程只有一份，界面可以有很多种。这一章只换两个 Runtime，不动 Adapter、协议和工具：看看哪些代码会动、哪些一行都不改。</p>
 <div class="badges"><span class="badge hi">Runtime</span><span class="badge">DOM</span><span class="badge">React / Vue</span></div></div>
 
 <nav class="toc-chips" aria-label="本页目录"><i class="toc-chips-h">本页目录</i><div class="toc-chips-row"><a class="chip" href="#s-01" data-toc="s-01"><i>01</i><span>会动与不会动</span></a><a class="chip" href="#s-02" data-toc="s-02"><i>02</i><span>原生 DOM 的两个约定</span></a><a class="chip" href="#s-03" data-toc="s-03"><i>03</i><span>React / Vue：直接用现成实现</span></a><a class="chip" href="#s-04" data-toc="s-04"><i>04</i><span>什么时候别换</span></a></div></nav>
@@ -74,11 +83,11 @@
   <div class="table-wrap"><table class="spec">
   <thead><tr><th>换 UI 框架时</th><th>是否要改</th><th>原因</th></tr></thead>
   <tbody>
-    <tr><td><code>AuiPage</code> 的装配与调用</td><td>不改</td><td>它只认接口，不认渲染</td></tr>
+    <tr><td><a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 的装配与调用</td><td>不改</td><td>它只认接口，不认渲染</td></tr>
     <tr><td>三个 Adapter</td><td>不改</td><td>数据侧与界面无关</td></tr>
-    <tr><td><code>ChatContentRuntime</code></td><td>重写</td><td><code>append</code> 里创建节点、返回更新函数</td></tr>
-    <tr><td><code>ThreadListRuntime</code></td><td>重写</td><td>侧边栏的列表与激活态</td></tr>
-    <tr><td>工具卡片</td><td>重写</td><td>它属于 <code>ChatContentRuntime</code> 的渲染范围</td></tr>
+    <tr><td><a class="term" href="../packages/core-ports.html#chat-content-runtime"><code>ChatContentRuntime</code></a></td><td>重写</td><td><code>append</code> 里创建节点、返回更新函数</td></tr>
+    <tr><td><a class="term" href="../packages/core-ports.html#thread-list-runtime"><code>ThreadListRuntime</code></a></td><td>重写</td><td>侧边栏的列表与激活态</td></tr>
+    <tr><td>工具卡片</td><td>重写</td><td>它属于 <a class="term" href="../packages/core-ports.html#chat-content-runtime"><code>ChatContentRuntime</code></a> 的渲染范围</td></tr>
   </tbody>
 </table></div>
   <p style="margin-top:14px">换句话说：<b>状态机不动，只换“把状态画出来”的那一层</b>。</p>
@@ -131,7 +140,7 @@
 <section class="block" id="s-03">
   <div class="block-head"><span class="idx">03</span><h2>React / Vue：直接用现成实现</h2></div>
   <div class="prose">
-  <p>两个兄弟仓库就是这两个运行时的完整实现，装配方式与上一章完全一样，只是不再手写 DOM：</p>
+  <p>两个官方组件库基于同一套 <code>@auipage/core</code>，装配方式与上一章完全一样，只是不再手写 DOM：</p>
   <div class="cards">
       <div class="card">
         <span class="tag">React</span>
@@ -143,7 +152,7 @@
         <span class="tag">Vue</span>
         <h3><a href="https://github.com/handless-ui/auipage-vue" target="_blank" rel="noopener">@auipage/vue</a></h3>
         <p>同结构、同接口，用作用域插槽渲染片段；
-        与 React 版共用同一份 <code>AuiPage</code> 流程。</p>
+        与 React 版共用同一份 <a class="term" href="../packages/core-auipage.html#aui-page"><code>AuiPage</code></a> 流程。</p>
       </div>
       <div class="card">
         <span class="tag">自研</span>
@@ -172,8 +181,8 @@
 
 
 <nav class="pager">
-<a href="../guide/core.html"><span class="dir">← 上一页</span><span class="name">装框架</span></a>
-<a class="next" href="../packages/fetch.html"><span class="dir">下一页 →</span><span class="name">@auipage/fetch</span></a>
+<a href="../guide/ports.html"><span class="dir">← 上一页</span><span class="name">两条接缝</span></a>
+<a class="next" href="../guide/compose.html"><span class="dir">下一页 →</span><span class="name">选包与组合</span></a>
 </nav>
 </main>
 <nav class="toc-rail" aria-label="本页目录">
@@ -189,43 +198,58 @@
       <div class="foot-brand">
         <span class="foot-kicker">agent web app framework</span>
         <div class="foot-word">auipage<span>.</span></div>
-        <p>把智能体做进网页，四个包按需拆装。</p>
+        <p>把智能体做进网页，四个运行时包按需拆装。</p>
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <div class="col">
           <h4>开始与教程</h4>
           <a href="../index.html">总览</a>
           <a href="../guide/start.html">跑起示例</a>
-          <a href="../guide/zero-dep.html">一个包都不用</a>
-          <a href="../guide/core.html">装框架</a>
+          <a href="../guide/install.html">安装与结构</a>
+          <a href="../guide/ports.html">两条接缝</a>
         </div>
         <div class="col">
           <h4>参考</h4>
           <a href="../packages/fetch.html">@auipage/fetch</a>
           <a href="../packages/model.html">@auipage/model</a>
           <a href="../packages/agent.html">@auipage/agent</a>
-          <a href="../packages/core.html">@auipage/core</a>
+          <a href="../packages/core-auipage.html">@auipage/core</a>
           <a href="../read/index.html">源码解读（进阶）</a>
         </div>
         <div class="col">
           <h4>生态</h4>
           <a href="https://github.com/handless-ui/auipage" target="_blank" rel="noopener">GitHub</a>
           <a href="https://gitee.com/handless-ui/auipage" target="_blank" rel="noopener">Gitee</a>
-          <a href="https://github.com/handless-ui/auipage-react" target="_blank" rel="noopener">React 组件库</a>
-          <a href="https://github.com/handless-ui/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-react" target="_blank" rel="noopener">React 组件库</a>
+          <a href="https://handless-ui.github.io/auipage-vue" target="_blank" rel="noopener">Vue 组件库</a>
         </div>
       </nav>
       <div class="foot-meta">
         <span>MIT License</span>
         <span>© <a href="https://zxl20070701.github.io/notebook/home.html" target="_blank" rel="noopener">zxl20070701</a></span>
-        <span class="foot-ver">v0.2.0</span>
+        <span class="foot-ver">v0.2.1</span>
       </div>
     </div>
   </footer>
 
-<script src="../assets/vendor/shader.min.js?v=e42135bf"></script>
-<script src="../assets/js/docs.js?v=e42135bf"></script>
-<script src="../assets/agent/boot.js?v=e42135bf"></script>
+<div class="doc-search" data-search data-index="../assets/agent/index.json" data-base="../" hidden aria-hidden="true">
+  <div class="doc-search-backdrop" data-search-close></div>
+  <div class="doc-search-panel" role="dialog" aria-modal="true" aria-label="搜索文档">
+    <div class="doc-search-head">
+      <svg class="doc-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m12.6 12.6 4 4"></path></svg>
+      <input class="doc-search-input" data-search-input type="search" placeholder="搜索文档，比如 ContentPart" autocomplete="off" spellcheck="false">
+      <button class="doc-search-close" type="button" data-search-close aria-label="关闭搜索">×</button>
+    </div>
+    <div class="doc-search-meta" data-search-meta>输入关键词，搜索标题、正文和代码</div>
+    <div class="doc-search-results" data-search-results></div>
+    <div class="doc-search-foot"><span>↑↓ 选择</span><span>Enter 打开</span><span>Esc 关闭</span><span>⌘ / Ctrl + K 唤起</span></div>
+  </div>
+</div>
+
+<script src="../assets/vendor/shader.min.js?v=91b32a56"></script>
+<script src="../assets/js/docs.js?v=91b32a56"></script>
+<script src="../assets/js/search.js?v=91b32a56"></script>
+<script src="../assets/agent/boot.js?v=91b32a56"></script>
 
 </body>
 </html>

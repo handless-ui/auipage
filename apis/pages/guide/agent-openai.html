@@ -1,0 +1,174 @@
+<!--meta {"title": "OpenAI Agents SDK 接入 · auipage 文档", "desc": "run(..., { stream: true }) 的三类事件、raw_model_stream_event 文本增量、run_item_stream_event 工具与移交、approval 与验收。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>OpenAI Agents SDK</span></div>
+<h1><em>Guide · 对接</em>OpenAI Agents SDK</h1>
+<p class="lede">这个 SDK 的流不是“文本 + 工具”两路，而是“原始模型流 / 运行条目 / Agent 切换”三路。接页面要把后两路也翻译成工具卡片。</p>
+<div class="badges"><span class="badge hi">Node</span><span class="badge">run stream</span><span class="badge">核对 2026-12</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>三类事件</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>事件</th><th>里面有什么</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td><code>raw_model_stream_event</code></td><td><code>output_text_delta</code> / reasoning 增量</td><td><code>text</code> / <code>thinking</code></td></tr>
+    <tr><td><code>run_item_stream_event</code> · <code>tool_called</code></td><td>工具调用条目（id、name、arguments）</td><td><code>tool-call · pending</code></td></tr>
+    <tr><td><code>run_item_stream_event</code> · <code>tool_output</code></td><td>工具结果条目</td><td><code>tool-call · success / error</code></td></tr>
+    <tr><td><code>run_item_stream_event</code> · <code>message_output_created</code></td><td>完整消息（文本已增量发过）</td><td>忽略，避免重复</td></tr>
+    <tr><td><code>agent_updated_stream_event</code></td><td>当前 Agent 变化（handoff）</td><td>提示文本或状态，可选</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px"><code>run_item_stream_event</code> 的 <code>name</code> 是“发生了什么”，<code>item</code> 是“发生后的对象”。两者要一起判断，不能只看 <code>item.type</code>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端适配器</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">openai-agents-transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { run } from "@openai/agents";
+import { MessageStream } from "@auipage/core";
+
+export async function streamOpenAI(
+    agent: any,
+    input: any,
+    ms: MessageStream,
+    signal?: AbortSignal
+) {
+    const stream = await run(agent, input, { stream: true, signal });
+
+    for await (const event of stream) {
+        if (event.type === "raw_model_stream_event") {
+            const data: any = event.data;
+            if (data.type === "output_text_delta") {
+                ms.send({ type: "text", text: data.delta });
+            } else if (data.type === "reasoning_summary_text_delta") {
+                ms.send({ type: "thinking", text: data.delta });
+            }
+            continue;
+        }
+
+        if (event.type === "run_item_stream_event") {
+            const item: any = event.item;
+            const bridgeTools = new Set(["showPlan"]);
+
+            if (event.name === "tool_called" &amp;&amp; item.type === "tool_call_item") {
+                const raw = item.rawItem;
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: raw.callId ?? raw.id,
+                    name: raw.name,
+                    caller: "backend",
+                    args: JSON.parse(raw.arguments ?? "{}")
+                });
+            }
+
+            if (event.name === "tool_output" &amp;&amp; item.type === "tool_call_output_item") {
+                ms.send({
+                    type: "tool-call", status: "success",
+                    id: item.rawItem?.callId ?? item.callId,
+                    name: item.rawItem?.name ?? "tool",
+                    caller: "backend",
+                    args: {},
+                    result: item.output
+                });
+            }
+        }
+    }
+
+    ms.end();
+}</pre></div>
+</div>
+  <div class="note" style="margin-top:14px"><b>工具 id 可能不在顶层</b>：不同版本的 <code>tool_call_item</code> 把调用 id 放在 <code>rawItem.callId</code> 或 <code>rawItem.id</code>，结果条目引用回调用。写适配器时先 <code>console.log</code> 一个真实 item，再固定取值路径。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>工具定义</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { tool } from "@openai/agents";
+import { z } from "zod";
+
+export const readFile = tool({
+    name: "readFile",
+    description: "读取项目内文本文件",
+    parameters: z.object({ path: z.string() }), // 也接受 JSON Schema
+    execute: async ({ path }) =&gt; fs.readFile(path, "utf8")
+});</pre></div>
+</div>
+  <p style="margin-top:14px">SDK 在服务端执行工具，所以默认 <code>caller: "backend"</code>。工具抛错会变成 <code>tool_output</code> 里的错误文本，不会中断整个 run——和 <code>@auipage/agent</code> 的处理一致。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>审批与前端工具</h2></div>
+  <div class="prose">
+  <p>这个 SDK 有原生的“工具审批”概念：声明 <code>needsApproval</code> 后，run 会停在审批请求，等外部批准。它和 auipage 的前端工具很像，但恢复方式不同。</p>
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>能力</th><th>SDK 原生</th><th>接 auipage</th></tr></thead>
+  <tbody>
+    <tr><td>暂停等确认</td><td><code>tool_approval_requested</code></td><td>映射成 <code>tool-call · pending</code></td></tr>
+    <tr><td>恢复</td><td>批准/拒绝 API</td><td>页面回传后，用同一 run 上下文恢复</td></tr>
+    <tr><td>页面执行工具</td><td>不支持</td><td>用 <code>createClientTool</code> 挂起（<a href="{{base}}guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a>）</td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">如果只是“确认后继续”，优先用 SDK 的审批；如果工具本身要在页面执行（读取页面状态、弹窗），用桥接。两者不要套在同一个工具上，否则会出现两次 pending。</p>
+  <div class="code" style="margin-top:14px">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { tool } from "@openai/agents";
+import { z } from "zod";
+import { createBridge, createClientTool } from "./bridge"; // 第 28 页
+
+const bridge = createBridge((event) =&gt; ms.send(event));
+// showPlanDescription 是第 28 页里的 ToolDescription
+const showPlanClient = createClientTool(showPlanDescription, bridge);
+
+export const showPlan = tool({
+    name: "showPlan",
+    description: "在页面上展示计划并等待确认",
+    parameters: z.object({ content: z.string() }),
+    execute: async (input) =&gt; showPlanClient.execute(input)
+});</pre></div>
+</div>
+  <p style="margin-top:14px">OpenAI Agents 的 <code>run_item_stream_event</code> 会发 <code>tool_called</code> / <code>tool_output</code>，适配器要按工具名跳过 <code>showPlan</code>；否则同一个 id 会收到两条 pending。完整实现见 <a href="{{base}}guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a>。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>移交与多 Agent</h2></div>
+  <div class="prose">
+  <p><code>handoff</code> 会触发 <code>agent_updated_stream_event</code>，页面只需知道“换了一个 Agent”，不需要新的片段类型：</p>
+  <div class="code">
+  <div class="code-head"><span class="file">handoff.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { Agent, handoff } from "@openai/agents";
+
+const billing = new Agent({ name: "Billing", instructions: "只处理账单问题", tools: [refund] });
+const triage = new Agent({
+    name: "Triage",
+    instructions: "先判断问题类型，必要时移交。",
+    handoffs: [handoff(billing)]
+});</pre></div>
+</div>
+  <p style="margin-top:14px">接页面时可以在 <code>agent_updated_stream_event</code> 里发一条短 <code>text</code>（“已转接账单助手”），或完全忽略——正文本来就会继续流。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">06</span><h2>坑与验收</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>重复文本</b>：<code>message_output_created</code> 带的是完整消息，若也发 <code>text</code> 会与增量重复；只取 <code>raw_model_stream_event</code>。</li>
+    <li><b>工具参数是字符串</b>：<code>raw.arguments</code> 可能是 JSON 字符串，直接发会让页面拿到字符串而不是对象。</li>
+    <li><b><code>signal</code></b> 要传给 <code>run</code>，否则停止只停页面。</li>
+    <li><b>审批恢复</b>：不要用新的 run 重放整轮，会重复执行前面的工具。</li>
+  </ul>
+  <p>验收：文本一次、工具两态、审批一次、移交一次，协议输出始终只有四类片段。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-ai-sdk.html"><span class="dir">← 上一页</span><span class="name">AI SDK</span></a>
+<a class="next" href="{{base}}guide/agent-crewai.html"><span class="dir">下一页 →</span><span class="name">CrewAI</span></a>
+  </nav>

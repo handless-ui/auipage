@@ -1,7 +1,7 @@
 {
   "name": "auipage",
-  "version": "0.2.0",
-  "description": "智能体快速开发框架，用于快速开发智能体网页应用。",
+  "version": "0.2.1",
+  "description": "智能体应用框架：AuiPage 管状态流转，模型、存储和 UI 从端口接入。",
   "type": "module",
   "scripts": {
     "docs:build": "node apis/agent/build.mjs && node apis/build.mjs",

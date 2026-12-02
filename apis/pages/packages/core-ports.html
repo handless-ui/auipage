@@ -1,6 +1,6 @@
 <!--meta {"title": "Adapter 与 Runtime · auipage 文档", "desc": "三个适配器与两个运行时的接口、挂载规则和原生 DOM 示例。", "section": "packages", "demos": false}-->
 <div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>参考</span><span class="sep">/</span><span>Adapter 与 Runtime</span></div>
-<h1><em>Package 13</em>Adapter 与 Runtime</h1>
+<h1><em>Reference 34</em>Adapter 与 Runtime</h1>
 <p class="lede">两条接缝的全部接口：Adapter 负责数据，Runtime 负责渲染。框架只规定方法，缺省的方法不会被调用；返回值可以是 Promise，也可以直接是同步值<span class="ver fix">0.2.0 修复</span>；你可以 <code>new</code> 一个基类传实现，也可以写子类。</p>
 <div class="badges"><span class="badge">3 Adapter</span><span class="badge">2 Runtime</span><span class="badge">可继承</span></div></div>
 
@@ -21,22 +21,22 @@
 </div>
 </section>
 
-<section class="block">
+<section class="block" id="chat-transport-adapter">
   <div class="block-head"><span class="idx">02</span><h2>ChatTransportAdapter</h2></div>
   <div class="prose">
   <p>对接模型对话接口，<code>sendMessage</code> 时调用一次。</p>
   <div class="code">
   <div class="code-head"><span class="file">types.ts</span><button data-copy="">复制</button></div>
   <div class="code-body"><pre>new ChatTransportAdapter({
-    // 返回异步生成器，逐个 yield 消息片段；返回假值则本轮中止
+    // 返回异步生成器，逐个 yield 消息片段；返回空值 / 非生成器时本轮以 error reject
     run: (params: {
-        messages: ChatMessage[],   // 本轮新消息（当前只有一条）
+        messages: ChatContentMessage[],   // 本轮新消息（当前只有一条，role/content 是页面格式）
         context: {
             history: HistoryMessageGroup[],       // 已入库的历史消息组
-            tools: Array&lt;{ description: object }&gt;,// 注册的工具描述
+            tools: Array&lt;{ description: ToolDescription }&gt;,// 注册的工具描述
             signal?: AbortSignal                  // 取消信号（0.2.0 新增）
         }
-    }) =&gt; AsyncGenerator&lt;MessagePart&gt; | void,
+    }) =&gt; AsyncGenerator&lt;ContentPart&gt; | void,
 
     // 页面 → 服务端回传通道，目前只回传前端工具结果
     response: (name: "tool-result", data: { id: string, status: string, result: any }) =&gt; any
@@ -72,7 +72,7 @@ const chatTransport = new ChatTransportAdapter({
 </div>
 </section>
 
-<section class="block">
+<section class="block" id="message-history-adapter">
   <div class="block-head"><span class="idx">03</span><h2>MessageHistoryAdapter</h2></div>
   <div class="prose">
   <div class="code">
@@ -102,7 +102,7 @@ const chatTransport = new ChatTransportAdapter({
 </div>
 </section>
 
-<section class="block">
+<section class="block" id="thread-list-adapter">
   <div class="block-head"><span class="idx">04</span><h2>ThreadListAdapter</h2></div>
   <div class="prose">
   <div class="code">
@@ -115,7 +115,7 @@ const chatTransport = new ChatTransportAdapter({
     unarchive: (threadId: string) =&gt; any
 });</pre></div>
 </div>
-  <p style="margin-top:14px"><code>new</code> 返回假值会中止本轮对话（不渲染会话、不写历史）；正常返回的对象至少含 <code>threadId</code>。</p>
+  <p style="margin-top:14px"><code>new</code> 返回假值（<code>null</code> / <code>undefined</code>）时，<code>AuiPage._finalize</code> 抛 <code>"新建会话失败"</code>：本轮 <code>task:end.status</code> 变成 <code>error</code>，<code>sendMessage</code> 以该错误 reject，历史不会写入；正常返回的对象至少含 <code>threadId</code>。</p>
   <div class="code" style="margin-top:14px">
   <div class="code-head"><span class="file">adapter/threadList.js</span><button data-copy="">复制</button></div>
   <div class="code-body"><pre>const threadList = new ThreadListAdapter({
@@ -133,7 +133,7 @@ const chatTransport = new ChatTransportAdapter({
 </div>
 </section>
 
-<section class="block">
+<section class="block" id="thread-list-runtime">
   <div class="block-head"><span class="idx">05</span><h2>ThreadListRuntime</h2></div>
   <div class="prose">
   <p>会话列表（侧边栏）的渲染，共 6 个回调：</p>
@@ -192,15 +192,15 @@ function renderOne(thread) {
 </div>
 </section>
 
-<section class="block">
+<section class="block" id="chat-content-runtime">
   <div class="block-head"><span class="idx">06</span><h2>ChatContentRuntime</h2></div>
   <div class="prose">
   <p>对话内容的渲染，只有两个回调，但 <code>append</code> 的返回值语义需要特别注意：</p>
   <div class="code">
   <div class="code-head"><span class="file">types.ts</span><button data-copy="">复制</button></div>
   <div class="code-body"><pre>new ChatContentRuntime({
-    init:   (messages: ChatMessage[]) =&gt; void,   // 已拍平的消息片段数组
-    append: (role: string, part: MessagePart) =&gt;
+    init:   (messages: ChatContentMessage[]) =&gt; void, // 已拍平的页面消息（不是 ChatMessage）
+    append: (role: string, part: ContentPart) =&gt;
         ((text: string) =&gt; void) | ((data: ToolCallPart) =&gt; any) | void
 });</pre></div>
 </div>

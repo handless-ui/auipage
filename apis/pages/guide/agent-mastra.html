@@ -1,0 +1,183 @@
+<!--meta {"title": "Mastra 接入 · auipage 文档", "desc": "Mastra agent.stream().fullStream 到 auipage 四种片段的事件映射、createTool 定义、前端工具桥接与三个版本坑。", "section": "guide", "demos": false}-->
+<div class="pagehead"><span class="ph-deco" aria-hidden="true"></span><div class="crumbs"><a href="{{base}}index.html">文档</a><span class="sep">/</span><span>教程</span><span class="sep">/</span><span>对接智能体</span><span class="sep">/</span><span>Mastra</span></div>
+<h1><em>Guide · 对接</em>Mastra：消费 fullStream</h1>
+<p class="lede">Mastra 的 <code>agent.stream()</code> 已经按“文本 / 推理 / 工具”分好 chunk。接 auipage 只需要一层 <code>switch</code>，不需要改它的 Agent 和工具。</p>
+<div class="badges"><span class="badge hi">Node / TS</span><span class="badge">fullStream</span><span class="badge">核对 2026-12</span></div></div>
+
+<section class="block">
+  <div class="block-head"><span class="idx">01</span><h2>事件映射</h2></div>
+  <div class="prose">
+  <div class="table-wrap"><table class="spec wide">
+  <thead><tr><th>Mastra chunk</th><th>payload 关键字段</th><th>发成</th></tr></thead>
+  <tbody>
+    <tr><td><code>text-delta</code></td><td><code>text</code></td><td><code>{ type:"text", text }</code></td></tr>
+    <tr><td><code>reasoning-delta</code></td><td><code>text</code></td><td><code>{ type:"thinking", text }</code></td></tr>
+    <tr><td><code>tool-call</code></td><td><code>toolCallId</code> / <code>toolName</code> / <code>args</code></td><td><code>tool-call · pending · backend</code></td></tr>
+    <tr><td><code>tool-result</code></td><td><code>toolCallId</code> / <code>toolName</code> / <code>result</code></td><td><code>tool-call · success</code></td></tr>
+    <tr><td><code>tool-error</code></td><td><code>toolCallId</code> / <code>error</code></td><td><code>tool-call · error</code></td></tr>
+    <tr><td><code>finish</code></td><td>—</td><td>循环结束，调 <code>ms.end()</code></td></tr>
+  </tbody>
+  </table></div>
+  <p style="margin-top:14px">Mastra 自己会执行工具，所以工具事件都是 <code>caller: "backend"</code>。它没有“页面执行工具”的原生概念，前端工具要自己桥接。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">02</span><h2>服务端适配器</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">mastra-transport.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { MessageStream } from "@auipage/core";
+import type { Agent } from "@mastra/core/agent";
+
+export async function streamMastra(
+    agent: Agent,
+    input: string,
+    threadId: string,
+    resourceId: string,
+    ms: MessageStream,
+    signal?: AbortSignal
+) {
+    const result = await agent.stream(input, {
+        memory: { thread: threadId, resource: resourceId },
+        abortSignal: signal
+    });
+
+    // 这些工具由桥接层发事件，Mastra 的 fullStream 要跳过同名工具
+    const BRIDGE_TOOLS = new Set(["showPlan"]);
+
+    for await (const chunk of result.fullStream) {
+        switch (chunk.type) {
+            case "text-delta":
+                ms.send({ type: "text", text: chunk.payload.text });
+                break;
+
+            case "reasoning-delta":
+                ms.send({ type: "thinking", text: chunk.payload.text });
+                break;
+
+            case "tool-call":
+                if (BRIDGE_TOOLS.has(chunk.payload.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "pending",
+                    id: chunk.payload.toolCallId,
+                    name: chunk.payload.toolName,
+                    caller: "backend",
+                    args: chunk.payload.args
+                });
+                break;
+
+            case "tool-result":
+                if (BRIDGE_TOOLS.has(chunk.payload.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "success",
+                    id: chunk.payload.toolCallId,
+                    name: chunk.payload.toolName,
+                    caller: "backend",
+                    args: chunk.payload.args ?? {},
+                    result: chunk.payload.result
+                });
+                break;
+
+            case "tool-error":
+                if (BRIDGE_TOOLS.has(chunk.payload.toolName)) break;
+                ms.send({
+                    type: "tool-call", status: "error",
+                    id: chunk.payload.toolCallId,
+                    name: chunk.payload.toolName ?? "unknown",
+                    caller: "backend",
+                    args: chunk.payload.args ?? {},
+                    result: String(chunk.payload.error)
+                });
+                break;
+        }
+    }
+}</pre></div>
+</div>
+  <p style="margin-top:14px"><code>tool-result</code> 的 chunk 不一定带 <code>args</code>；页面卡片需要 args 才能渲染，稳妥做法是在收到 <code>tool-call</code> 时按 id 存一份 args，result 时再取。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">03</span><h2>Mastra 侧的工具</h2></div>
+  <div class="prose">
+  <div class="code">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+
+export const readFile = createTool({
+    id: "readFile",
+    description: "读取项目内文本文件",
+    inputSchema: z.object({ path: z.string() }),
+    execute: async (input: any) =&gt; {
+        // 不同小版本可能是 { context } 包装，解一次兼容
+        const args = input?.context ?? input;
+        return await fs.readFile(args.path, "utf8");
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px">Mastra 用 zod 定义参数，最终会转成 JSON Schema 给模型——这与 <code>ToolDescription.parameters</code> 是同一份东西，不需要额外转换。工具名（<code>id</code>）必须与页面注册的前端工具名区分开，不要重名。</p>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">04</span><h2>前端工具：借 execute 挂起</h2></div>
+  <div class="prose">
+  <p>Mastra 默认只跑服务端工具。要让页面执行，把工具的 <code>execute</code> 写成“发 pending → 等回传”。但 Mastra 的 <code>fullStream</code> 自己也会发 <code>tool-call/result</code>：<b>前端工具让桥接层当唯一事件源，适配器按工具名跳过 <code>showPlan</code></b>；后端工具反过来，别包桥接。</p>
+  <div class="code">
+  <div class="code-head"><span class="file">tools.ts</span><button data-copy="">复制</button></div>
+  <div class="code-body"><pre>import { createBridge, createClientTool } from "./bridge"; // 第 28 页的实现
+
+// 在请求作用域里创建，别做成模块级单例
+const bridge = createBridge((event) =&gt; ms.send(event));
+
+const showPlanDescription = {
+    type: "function" as const,
+    function: {
+        name: "showPlan",
+        description: "在页面上展示计划并等待用户确认",
+        parameters: {
+            type: "object",
+            properties: { content: { type: "string" } },
+            required: ["content"]
+        }
+    }
+};
+
+// createClientTool 生成的 execute：发 pending，挂起等页面回传
+// 前端工具：桥接层发 pending / terminal；适配器跳过 Mastra 的同名事件
+const showPlanClient = createClientTool(showPlanDescription, bridge);
+
+export const showPlan = createTool({
+    id: "showPlan",
+    description: showPlanDescription.function.description,
+    inputSchema: z.object({ content: z.string() }),
+    execute: async (input: any) =&gt; {
+        const args = input?.context ?? input;
+        return await showPlanClient.execute(args);
+    }
+});</pre></div>
+</div>
+  <p style="margin-top:14px">完整实现与三种接法见 <a href="{{base}}guide/create-tool.html#case-factory">第 28 页 · 情况二（只借 execute）</a>；这里只演示“只借 execute”。</p>
+  <div class="note" style="margin-top:14px"><b>不要用模块级 bridge</b>：Mastra 的 Agent/工具常被复用，模块级单例会把不同请求的事件混到一条流里。每次请求 new 一个，或从 <code>requestContext</code> 取。</div>
+</div>
+</section>
+
+<section class="block">
+  <div class="block-head"><span class="idx">05</span><h2>版本与坑</h2></div>
+  <div class="prose">
+  <ul>
+    <li><b>chunk 字段改名</b>：<code>text-delta</code> 的正文从 <code>textDelta</code> 统一成 <code>payload.text</code> 经历过一次迁移；升级后先打印一个 chunk。</li>
+    <li><b><code>fullStream</code> 与 <code>textStream</code></b>：后者只有文本，拿不到工具事件。接页面必须用 <code>fullStream</code>。</li>
+    <li><b>memory 必填</b>：不传 <code>memory.thread</code> 时 Mastra 不落历史，多轮会失忆；但页面自己的历史仍会随请求带上，二者别重复。</li>
+    <li><b>abortSignal</b> 要显式传；只断 HTTP 不会停 Mastra 内部的模型请求。</li>
+  </ul>
+  <p>验收：文本增量不重复、工具三态 id 一致、停止后服务端日志不再出现新的模型请求。</p>
+</div>
+</section>
+
+<nav class="pager">
+<a href="{{base}}guide/agent-auipage.html"><span class="dir">← 上一页</span><span class="name">@auipage/agent</span></a>
+<a class="next" href="{{base}}guide/agent-langchain.html"><span class="dir">下一页 →</span><span class="name">LangChain 家族</span></a>
+  </nav>
